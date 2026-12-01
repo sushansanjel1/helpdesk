@@ -36,7 +36,7 @@ export const useTickets = () => {
     fetchError.value = null
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 300)) // Simulate 300ms delay for demonstration
+      // await new Promise((resolve) => setTimeout(resolve, 300)) // Simulate 300ms delay for demonstration
       tickets.value = await ticketService.getAll()
     } catch (err: unknown) {
       fetchError.value = getErrorMessage(err)

@@ -2,9 +2,10 @@
 import type { Ticket, TicketStatusAction } from '@/types/ticket'
 import type { CSRProfile } from '@/types/auth'
 import { TICKET_PRIORITIES } from '@/constants/ticket'
-import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui'
+import { Badge, Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui'
 import { computed } from 'vue'
 import RelativeTime from '@/components/lib/RelativeTime.vue'
+import { getPriorityStyles } from '@/utils/priorityStyles'
 
 const props = defineProps<{
   ticket: Ticket
@@ -207,7 +208,10 @@ function handleAssignmentSelection(value: unknown) {
           @update:model-value="handlePriorityChange"
         >
           <SelectTrigger
-            class="h-auto w-full justify-start rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium capitalize shadow-none transition-colors hover:border-slate-500 hover:bg-muted/50"
+            :class="[
+              'h-auto w-full justify-start rounded-md border border-slate-300 px-2 py-1.5 text-sm font-medium capitalize shadow-none transition-colors hover:border-slate-500 hover:bg-muted/50',
+              getPriorityStyles(ticket.priority),
+            ]"
             :aria-label="isUpdatingPriority ? 'Updating priority' : 'Ticket priority'"
           >
             <SelectValue :placeholder="ticket.priority" />
@@ -218,14 +222,23 @@ function handleAssignmentSelection(value: unknown) {
               :key="priority.value"
               :value="priority.value"
             >
-              {{ priority.label }}
+              <span
+                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                :class="getPriorityStyles(priority.value)"
+              >
+                {{ priority.label }}
+              </span>
             </SelectItem>
           </SelectContent>
         </Select>
 
-        <p v-else class="text-sm font-medium capitalize text-foreground">
+        <Badge
+          v-else
+          variant="outline"
+          :class="['border-transparent capitalize', getPriorityStyles(ticket.priority)]"
+        >
           {{ ticket.priority }}
-        </p>
+        </Badge>
       </div>
 
       <!-- Reporter -->
@@ -243,6 +256,15 @@ function handleAssignmentSelection(value: unknown) {
 
         <p class="text-sm font-medium text-foreground">
           <RelativeTime :timestamp="ticket.createdAt" />
+        </p>
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-xs text-muted-foreground">Last updated</p>
+
+        <p class="text-sm font-medium text-foreground">
+          <RelativeTime v-if="ticket.updatedAt" :timestamp="ticket.updatedAt" />
+          <span v-else>—</span>
         </p>
       </div>
     </section>

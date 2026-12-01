@@ -32,7 +32,7 @@ export function formatRelativeTime(
   const absoluteDifference = Math.abs(difference)
 
   if (absoluteDifference < minute) {
-    return difference > 0 ? 'In a few seconds' : 'Just now'
+    return 'Just now'
   }
 
   if (absoluteDifference < hour) {

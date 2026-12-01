@@ -57,11 +57,13 @@ defineExpose({
 
 <template>
   <section class="space-y-4">
+    <p class="text-gray-800 font-semibold text-foreground">Description:</p>
+
     <!-- Display mode -->
     <div v-if="!isEditing">
       <div
         v-if="description"
-        class="cursor-pointer rounded-md text-sm leading-5 transition hover:bg-slate-100"
+        class="min-h-[6.4rem] cursor-pointer rounded-md text-sm leading-5 transition hover:bg-slate-100"
         @click="startEditing"
       >
         <div class="description-content text-sm leading-5" v-html="safeDescription" />
@@ -69,7 +71,7 @@ defineExpose({
 
       <p
         v-else
-        class="cursor-pointer text-sm text-muted-foreground hover:text-foreground"
+        class="min-h-[6.4rem] cursor-pointer text-sm text-muted-foreground hover:text-foreground"
         @click="startEditing"
       >
         Add a description
@@ -107,30 +109,30 @@ defineExpose({
 
 <style scoped>
 .description-content :deep(p) {
-    margin: 0 0 0.5rem;
+  margin: 0 0 0.5rem;
 }
 
 .description-content :deep(p:last-child) {
-    margin-bottom: 0;
+  margin-bottom: 0;
 }
 
 .description-content :deep(ul),
 .description-content :deep(ol) {
-    margin: 0.5rem 0;
-    padding-left: 1.5rem;
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
 }
 
 .description-content :deep(ul),
 .description-content :deep(ol > li[data-list='bullet']) {
-    list-style-type: disc;
+  list-style-type: disc;
 }
 
 .description-content :deep(ol),
 .description-content :deep(ol > li[data-list='ordered']) {
-    list-style-type: decimal;
+  list-style-type: decimal;
 }
 
 .description-content :deep(.ql-ui) {
-    display: none;
+  display: none;
 }
 </style>

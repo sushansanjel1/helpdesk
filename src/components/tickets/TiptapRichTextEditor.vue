@@ -187,6 +187,7 @@ defineExpose({ focus })
         {{ placeholder }}
       </span>
     </div>
+    <slot name="attachments" />
   </div>
 </template>
 

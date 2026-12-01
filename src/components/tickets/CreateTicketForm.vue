@@ -23,6 +23,7 @@ import {
   TICKET_PRIORITIES,
   TICKET_TYPES,
 } from '@/constants/ticket'
+import { getPriorityStyles } from '@/utils/priorityStyles'
 
 type ValidationField = {
   $error: boolean
@@ -181,8 +182,11 @@ const imagesModel = computed({
           >
             <SelectTrigger
               id="priority"
-              class="w-full border-slate-200"
-              :class="{ 'border-red-500 focus:ring-red-500': props.v$.priority.$error }"
+              :class="[
+                'w-full border-slate-200',
+                getPriorityStyles(props.priority),
+                { 'border-red-500 focus:ring-red-500': props.v$.priority.$error },
+              ]"
             >
               <SelectValue placeholder="Select priority" />
             </SelectTrigger>
@@ -193,7 +197,12 @@ const imagesModel = computed({
                 :key="option.value"
                 :value="option.value"
               >
-                {{ option.label }}
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  :class="getPriorityStyles(option.value)"
+                >
+                  {{ option.label }}
+                </span>
               </SelectItem>
             </SelectContent>
           </Select>

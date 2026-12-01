@@ -249,6 +249,22 @@ export const ticketAttachmentService = {
     return attachments
   },
 
+  async download(attachment: TicketAttachment): Promise<Blob> {
+    const { data, error } = await supabase.storage
+      .from(BUCKET_NAME)
+      .download(attachment.file_path)
+
+    if (error) {
+      throw new Error(`Failed to download ${attachment.file_name}: ${error.message}`)
+    }
+
+    if (!data) {
+      throw new Error(`No file data was returned for ${attachment.file_name}.`)
+    }
+
+    return data
+  },
+
   async remove(attachment: TicketAttachment): Promise<void> {
     const {
       data: { user },

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Send, X } from 'lucide-vue-next'
-import TiptapRichTextEditor from './TiptapRichTextEditor.vue'
+import UIImagePreview from '@/components/lib/UIImagePreview.vue'
+import TiptapRichTextEditor from '../TiptapRichTextEditor.vue'
 import { hasMeaningfulText } from '@/utils/textChecker'
 
 const props = defineProps<{
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   submit: []
 }>()
 
+const attachments = defineModel<File[]>('attachments', { default: () => [] })
 const richTextEditor = ref<{ focus: () => void } | null>(null)
 
 const openEditor = async () => {
@@ -51,6 +53,7 @@ const closeEditor = () => {
         @update:content="emit('update:content', $event)"
       >
         <template #toolbar-end>
+          <slot name="toolbar-end" />
           <button
             type="button"
             aria-label="Close comment editor"
@@ -61,6 +64,9 @@ const closeEditor = () => {
           >
             <X class="h-4 w-4" />
           </button>
+        </template>
+        <template #attachments>
+          <UIImagePreview v-model="attachments" multiple :disabled="props.isSubmitting" />
         </template>
       </TiptapRichTextEditor>
 

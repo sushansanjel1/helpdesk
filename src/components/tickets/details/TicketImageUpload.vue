@@ -9,7 +9,7 @@ import {
   DialogTrigger,
 } from '@/components/ui'
 import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
-import { Trash2 } from 'lucide-vue-next'
+import { Download, LoaderCircle, Trash2 } from 'lucide-vue-next'
 import UIImageUploader from '@/components/lib/UIImageUploader.vue'
 import ImagePreviewLightbox from '@/components/lib/ImagePreviewLightbox.vue'
 import type { TicketAttachment } from '@/services/ticketAttachmentService'
@@ -21,6 +21,7 @@ const props = defineProps<{
   isUploading: boolean
   currentUserId: string | null
   deletingAttachmentId: string | null
+  downloadingAttachmentIds: Set<string>
 }>()
 
 const files = defineModel<File[]>('files', { default: () => [] })
@@ -43,6 +44,7 @@ const uploaderFiles = computed<File[] | File | null>({
 const emit = defineEmits<{
   upload: [files: File[]]
   remove: [attachment: TicketAttachment]
+  download: [attachment: TicketAttachment]
 }>()
 
 watch(
@@ -150,6 +152,26 @@ function uploadFiles() {
         >
           {{ attachment.file_name }}
         </a>
+
+        <button
+          type="button"
+          :aria-label="`Download ${attachment.file_name}`"
+          :title="
+            props.downloadingAttachmentIds.has(attachment.id)
+              ? 'Downloading image...'
+              : 'Download image'
+          "
+          :disabled="props.downloadingAttachmentIds.has(attachment.id)"
+          class="absolute right-12 top-2 rounded-full bg-black/70 p-2 text-white opacity-100 transition hover:bg-blue-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
+          @click.stop="emit('download', attachment)"
+        >
+          <LoaderCircle
+            v-if="props.downloadingAttachmentIds.has(attachment.id)"
+            class="size-4 animate-spin"
+            aria-hidden="true"
+          />
+          <Download v-else class="size-4" aria-hidden="true" />
+        </button>
 
         <button
           v-if="currentUserId === attachment.uploaded_by"

@@ -4,6 +4,7 @@ import type {
   CommentRow,
   TicketComment,
   CreateCommentInput,
+  UpdateCommentInput,
 } from '@/types/comment'
 import { sanitizeRichText } from '@/lib/utils'
 import { hasMeaningfulText } from '@/utils/textChecker'
@@ -13,12 +14,15 @@ const mapComment = (comment: CommentRow, author?: CommentAuthorRow): TicketComme
   ticketId: comment.ticket_id,
   userId: comment.user_id,
   content: comment.content,
+  parentCommentId: comment.parent_comment_id,
   createdAt: comment.created_at,
+  updatedAt: comment.updated_at,
   authorName: author?.full_name ?? null,
   authorAvatarUrl: author?.avatar_url ?? null,
 })
 
-const commentColumns = 'id, ticket_id, user_id, content, created_at'
+const commentColumns =
+  'id, ticket_id, user_id, content, parent_comment_id, created_at, updated_at'
 
 export const ticketCommentService = {
   // Fetch comments for a ticket in chronological order
@@ -77,6 +81,7 @@ export const ticketCommentService = {
         ticket_id: comment.ticketId,
         user_id: user.id,
         content,
+        parent_comment_id: comment.parentCommentId ?? null,
       })
       .select(commentColumns)
       .single()
@@ -86,5 +91,44 @@ export const ticketCommentService = {
     }
 
     return mapComment(data)
+  },
+
+  // Update a comment owned by the authenticated user
+  async update(comment: UpdateCommentInput): Promise<TicketComment> {
+    const content = sanitizeRichText(comment.content).trim()
+
+    if (!hasMeaningfulText(content)) {
+      throw new Error('Comment cannot be empty.')
+    }
+
+    const { data, error } = await supabase
+      .from('ticket_comments')
+      .update({ content })
+      .eq('id', comment.id)
+      .select(commentColumns)
+      .single()
+
+    if (error) {
+      throw new Error(`Failed to update comment: ${error.message}`)
+    }
+
+    return mapComment(data)
+  },
+
+  async delete(commentId: string): Promise<void> {
+    const { data, error } = await supabase
+      .from('ticket_comments')
+      .delete()
+      .eq('id', commentId)
+      .select('id')
+      .maybeSingle()
+
+    if (error) {
+      throw new Error(`Failed to delete comment: ${error.message}`)
+    }
+
+    if (!data) {
+      throw new Error('Comment was not found or you do not have permission to delete it.')
+    }
   },
 }

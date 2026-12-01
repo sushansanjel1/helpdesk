@@ -9,6 +9,7 @@ export type TicketRow = {
   assignee: string | null
   assignee_id: string | null
   created_at: string
+  updated_at: string
   user_id: string | null
 }
 
@@ -27,6 +28,7 @@ export type Ticket = {
   assignee: string | null
   assigneeId: string | null
   createdAt: string
+  updatedAt: string | null
   userId: string | null
 }
 
@@ -37,5 +39,5 @@ export type TicketStatusAction = {
 
 export type CreateTicketInput = Omit<
   Ticket,
-  'id' | 'createdAt' | 'status' | 'assignee' | 'assigneeId' | 'userId'
+  'id' | 'createdAt' | 'updatedAt' | 'status' | 'assignee' | 'assigneeId' | 'userId'
 >

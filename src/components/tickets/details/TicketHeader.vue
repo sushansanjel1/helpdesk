@@ -57,6 +57,7 @@ const saveSubject = () => {
 
 <template>
   <section class="space-y-3">
+    <p class="text-gray-800 font-semibold text-foreground">Subject:</p>
     <!-- Inline editable subject -->
     <div v-if="isEditing" class="space-y-2">
       <input

@@ -11,4 +11,4 @@ export function hasMeaningfulText(html: string): boolean {
   const element = document.createElement('div')
   element.innerHTML = html
   return (element.textContent ?? '').replace(/\u00a0/g, ' ').trim().length > 0
-}
+} 

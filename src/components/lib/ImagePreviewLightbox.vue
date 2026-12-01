@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue'
 import { X } from 'lucide-vue-next'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui'
 
 const props = defineProps<{
   open: boolean
@@ -12,48 +12,20 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    emit('close')
-  }
+function handleOpenChange(isOpen: boolean) {
+  if (!isOpen) emit('close')
 }
-
-watch(
-  () => props.open,
-  (isOpen) => {
-    if (typeof window === 'undefined') return
-
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeydown)
-    } else {
-      window.removeEventListener('keydown', handleKeydown)
-    }
-  },
-  { immediate: true },
-)
-
-onBeforeUnmount(() => {
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('keydown', handleKeydown)
-  }
-})
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-4"
-      @click="emit('close')"
+  <Dialog :open="props.open" @update:open="handleOpenChange">
+    <DialogContent
+      :show-close-button="false"
+      class="flex max-h-[90vh] w-fit max-w-[90vw] items-center justify-center border-0 bg-transparent p-0 shadow-none"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        :aria-label="`Image preview: ${alt}`"
-        class="relative flex max-h-full max-w-full items-center justify-center"
-        @click.stop
-      >
+      <DialogTitle class="sr-only">Image preview: {{ props.alt }}</DialogTitle>
+
+      <div class="relative flex max-h-[90vh] max-w-[90vw] items-center justify-center">
         <button
           type="button"
           aria-label="Close image preview"
@@ -64,11 +36,11 @@ onBeforeUnmount(() => {
         </button>
 
         <img
-          :src="src"
-          :alt="alt"
+          :src="props.src"
+          :alt="props.alt"
           class="block max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
         />
       </div>
-    </div>
-  </Teleport>
+    </DialogContent>
+  </Dialog>
 </template>

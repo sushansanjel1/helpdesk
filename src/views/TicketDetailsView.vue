@@ -1,8 +1,7 @@
 <script lang="ts" setup>
-import { useRoute, RouterLink } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { computed, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { Button } from '@/components/ui'
 import { useTickets } from '@/composable/ticket/useTickets'
 import { useAuthStore } from '@/stores/auth'
 import type { Ticket } from '@/types/ticket'
@@ -13,7 +12,7 @@ import TicketHeader from '@/components/tickets/details/TicketHeader.vue'
 import TicketDescription from '@/components/tickets/details/TicketDescription.vue'
 import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vue'
 import TicketDetailsSidebar from '@/components/tickets/details/TicketDetailsSidebar.vue'
-import TicketComments from '@/components/tickets/TicketComments.vue'
+import TicketComments from '@/components/tickets/comments/TicketComments.vue'
 import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
 
 const route = useRoute()
@@ -55,6 +54,7 @@ const attachmentError = ref<string | null>(null)
 const selectedAttachmentFiles = ref<File[]>([])
 const isUploadingAttachments = ref(false)
 const deletingAttachmentId = ref<string | null>(null)
+const downloadingAttachmentIds = ref(new Set<string>())
 
 const fetchAttachments = async (id: number) => {
   isFetchingAttachments.value = true
@@ -111,6 +111,34 @@ const handleAttachmentRemove = async (attachment: TicketAttachment) => {
     toast.error(error instanceof Error ? error.message : 'Failed to remove ticket image.')
   } finally {
     deletingAttachmentId.value = null
+  }
+}
+
+const handleAttachmentDownload = async (attachment: TicketAttachment) => {
+  if (downloadingAttachmentIds.value.has(attachment.id)) return
+
+  downloadingAttachmentIds.value = new Set(downloadingAttachmentIds.value).add(attachment.id)
+
+  try {
+    const file = await ticketAttachmentService.download(attachment)
+    const url = URL.createObjectURL(file)
+    const downloadLink = document.createElement('a')
+
+    downloadLink.href = url
+    downloadLink.download = attachment.file_name
+    downloadLink.style.display = 'none'
+    document.body.append(downloadLink)
+    downloadLink.click()
+    downloadLink.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+    toast.success('Image downloaded successfully.')
+  } catch (error: unknown) {
+    toast.error(error instanceof Error ? error.message : 'Failed to download ticket image.')
+  } finally {
+    const remainingDownloads = new Set(downloadingAttachmentIds.value)
+    remainingDownloads.delete(attachment.id)
+    downloadingAttachmentIds.value = remainingDownloads
   }
 }
 
@@ -207,11 +235,6 @@ onMounted(() => {
 <template>
   <main class="min-h-screen bg-background px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-7xl space-y-6">
-      <!-- Back navigation -->
-      <RouterLink to="/tickets">
-        <Button size="sm" class="mb-4"> ← Back to Tickets </Button>
-      </RouterLink>
-
       <!-- Loading and error states -->
       <div v-if="isFetching" class="py-12 text-center text-muted-foreground">
         Loading ticket details...
@@ -259,8 +282,10 @@ onMounted(() => {
               :is-uploading="isUploadingAttachments"
               :current-user-id="authStore.profile?.id ?? null"
               :deleting-attachment-id="deletingAttachmentId"
+              :downloading-attachment-ids="downloadingAttachmentIds"
               @upload="handleAttachmentUpload"
               @remove="handleAttachmentRemove"
+              @download="handleAttachmentDownload"
             />
           </TicketDescription>
 
