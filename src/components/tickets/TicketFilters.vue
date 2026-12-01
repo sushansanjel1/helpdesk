@@ -13,6 +13,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuCheckboxItem,
 } from '@/components/ui'
+import { getPriorityStyles } from '@/utils/priorityStyles'
 
 const props = withDefaults(
   defineProps<{
@@ -159,7 +160,10 @@ watch([searchQuery, selectedStatus, selectedPriority], emitFilters, { deep: true
               selectedPriority.includes(item.value),
             )"
             :key="priority.value"
-            class="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700"
+            :class="[
+              'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium',
+              getPriorityStyles(priority.value),
+            ]"
           >
             {{ priority.label }}
 
@@ -167,7 +171,7 @@ watch([searchQuery, selectedStatus, selectedPriority], emitFilters, { deep: true
               type="button"
               @click.stop="removePriority(priority.value)"
               :aria-label="`Remove ${priority.label} filter`"
-              class="rounded-full hover:text-blue-900"
+              class="rounded-full hover:opacity-75"
             >
               <X class="h-3 w-3" />
             </button>
@@ -210,7 +214,12 @@ watch([searchQuery, selectedStatus, selectedPriority], emitFilters, { deep: true
               @update:model-value="(checked: boolean) => togglePriority(priority.value, checked)"
               @select.prevent
             >
-              {{ priority.label }}
+              <span
+                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                :class="getPriorityStyles(priority.value)"
+              >
+                {{ priority.label }}
+              </span>
             </DropdownMenuCheckboxItem>
           </DropdownMenuSubContent>
         </DropdownMenuSub>

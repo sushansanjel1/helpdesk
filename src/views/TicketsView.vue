@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import type { Ticket, CreateTicketInput } from '@/types/ticket'
-import { useTickets } from '@/composable/ticket/ticket'
+import { useTickets } from '@/composable/ticket/useTickets'
 import { useAuthStore } from '@/stores/auth'
 import CreateTicketModal from '@/components/tickets/CreateTicketModal.vue'
 import TicketFilters from '@/components/tickets/TicketFilters.vue'
@@ -34,8 +34,11 @@ const selectedPriority = ref<string[]>([])
 const totalNoOfTickets = computed(() => tickets.value.length)
 
 // Ticket creation
-const handleSaveTicket = async (ticket: CreateTicketInput): Promise<Ticket | null> => {
-  return await addTicket(ticket)
+const handleSaveTicket = async (
+  ticket: CreateTicketInput,
+  images: File[],
+): Promise<Ticket | null> => {
+  return await addTicket(ticket, images)
 }
 
 // Receive filter changes

@@ -10,6 +10,8 @@ import {
   TableRow,
   TableCell,
 } from '@/components/ui'
+import RelativeTime from '@/components/lib/RelativeTime.vue'
+import { getPriorityStyles } from '@/utils/priorityStyles'
 
 // Props received from the parent component
 defineProps<{
@@ -32,17 +34,6 @@ function getStatusVariant(status: Ticket['status']) {
   }
 }
 
-function getPriorityVariant(priority: string) {
-  switch (priority.toLowerCase()) {
-    case 'urgent':
-    case 'high':
-      return 'destructive'
-    case 'medium':
-      return 'default'
-    default:
-      return 'secondary'
-  }
-}
 </script>
 
 <template>
@@ -101,9 +92,15 @@ function getPriorityVariant(priority: string) {
             </TableHead>
 
             <TableHead
-              class="rounded-r-lg bg-slate-100 px-5 py-4 text-xs font-medium uppercase tracking-wide text-slate-600"
+              class="bg-slate-100 px-5 py-4 text-xs font-medium uppercase tracking-wide text-slate-600"
             >
               Status
+            </TableHead>
+
+            <TableHead
+              class="rounded-r-lg bg-slate-100 px-5 py-4 text-xs font-medium uppercase tracking-wide text-slate-600"
+            >
+              Last updated
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -128,21 +125,29 @@ function getPriorityVariant(priority: string) {
             </TableCell>
 
             <TableCell class="px-5 py-4">
-              <Badge :variant="getPriorityVariant(ticket.priority)" class="capitalize">
+              <Badge
+                variant="outline"
+                :class="['border-transparent capitalize', getPriorityStyles(ticket.priority)]"
+              >
                 {{ ticket.priority }}
               </Badge>
             </TableCell>
 
-            <TableCell class="rounded-r-xl px-5 py-4">
+            <TableCell class="px-5 py-4">
               <Badge :variant="getStatusVariant(ticket.status)" class="capitalize">
                 {{ ticket.status.replace('-', ' ') }}
               </Badge>
+            </TableCell>
+
+            <TableCell class="rounded-r-xl px-5 py-4 text-xs text-slate-500">
+              <RelativeTime v-if="ticket.updatedAt" :timestamp="ticket.updatedAt" />
+              <span v-else>—</span>
             </TableCell>
           </TableRow>
 
           <!-- Empty state -->
           <TableRow v-if="tickets.length === 0" class="border-0 bg-white">
-            <TableCell colspan="5" class="rounded-xl py-12 text-center">
+            <TableCell colspan="6" class="rounded-xl py-12 text-center">
               <div class="space-y-1">
                 <p class="font-medium text-slate-700">No tickets found</p>
                 <p class="text-sm text-slate-500">Tickets will appear here when available.</p>

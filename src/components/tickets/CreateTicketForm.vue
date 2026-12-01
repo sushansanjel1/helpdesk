@@ -13,14 +13,17 @@ import {
   FieldLabel,
   FieldGroup,
 } from '@/components/ui'
-
-import { QuillEditor } from '@vueup/vue-quill'
 import { LoaderCircle } from 'lucide-vue-next'
-
 import UIImageUploader from '../lib/UIImageUploader.vue'
 import UIImagePreview from '../lib/UIImagePreview.vue'
-
-import { TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_TYPES } from '@/constants/ticket'
+import TiptapRichTextEditor from './TiptapRichTextEditor.vue'
+import {
+  MAX_TICKET_IMAGE_ATTACHMENTS,
+  TICKET_CATEGORIES,
+  TICKET_PRIORITIES,
+  TICKET_TYPES,
+} from '@/constants/ticket'
+import { getPriorityStyles } from '@/utils/priorityStyles'
 
 type ValidationField = {
   $error: boolean
@@ -56,7 +59,6 @@ const emit = defineEmits<{
   'update:images': [value: File[]]
   submit: []
   cancel: []
-  uploaded: [files: File[]]
 }>()
 
 const imagesModel = computed({
@@ -91,16 +93,14 @@ const imagesModel = computed({
       <Field class="gap-2">
         <FieldLabel for="description" class="font-medium text-slate-700"> Description </FieldLabel>
 
-        <QuillEditor
-          theme="snow"
+        <TiptapRichTextEditor
           id="description"
           :content="props.description"
           @update:content="emit('update:description', $event)"
-          content-type="html"
-          toolbar="minimal"
           placeholder="Describe what happened and what you were trying to do..."
-          class="min-h-32 resize-y border-slate-200 focus-visible:ring-blue-500"
-          :class="{ 'border-red-500 focus-visible:ring-red-500': props.v$.description.$error }"
+          editor-class="min-h-32"
+          class="min-h-32 border border-slate-200 focus-within:ring-2 focus-within:ring-blue-500"
+          :class="{ 'border-red-500 focus-within:ring-red-500': props.v$.description.$error }"
           @blur="props.v$.description.$touch"
         />
 
@@ -119,14 +119,12 @@ const imagesModel = computed({
 
         <UIImageUploader
           v-model="imagesModel"
-          @uploaded="emit('uploaded', $event)"
+          multiple
           :max-size="5"
-          :max-files="5"
+          :max-files="MAX_TICKET_IMAGE_ATTACHMENTS"
         />
 
-        <div class="my-4">
-          <UIImagePreview v-model="imagesModel" multiple />
-        </div>
+        <UIImagePreview v-if="imagesModel.length" v-model="imagesModel" multiple class="mt-3" />
       </Field>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -184,8 +182,11 @@ const imagesModel = computed({
           >
             <SelectTrigger
               id="priority"
-              class="w-full border-slate-200"
-              :class="{ 'border-red-500 focus:ring-red-500': props.v$.priority.$error }"
+              :class="[
+                'w-full border-slate-200',
+                getPriorityStyles(props.priority),
+                { 'border-red-500 focus:ring-red-500': props.v$.priority.$error },
+              ]"
             >
               <SelectValue placeholder="Select priority" />
             </SelectTrigger>
@@ -196,7 +197,12 @@ const imagesModel = computed({
                 :key="option.value"
                 :value="option.value"
               >
-                {{ option.label }}
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  :class="getPriorityStyles(option.value)"
+                >
+                  {{ option.label }}
+                </span>
               </SelectItem>
             </SelectContent>
           </Select>

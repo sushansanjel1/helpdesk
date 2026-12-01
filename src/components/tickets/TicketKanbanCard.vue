@@ -2,32 +2,13 @@
 import type { Ticket } from '@/types/ticket'
 import { RouterLink } from 'vue-router'
 import { Badge } from '../ui'
+import RelativeTime from '@/components/lib/RelativeTime.vue'
+import { getPriorityStyles } from '@/utils/priorityStyles'
 
 defineProps<{
   ticket: Ticket
 }>()
 
-//Priority badge styling
-const getPriorityVariant = (priority: string) => {
-  switch (priority.toLowerCase()) {
-    case 'urgent':
-    case 'high':
-      return 'destructive'
-    case 'medium':
-      return 'default'
-    default:
-      return 'secondary'
-  }
-}
-
-//Format ticket creation date
-const formatDate = (date: string) => {
-  return new Date(date).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
 </script>
 
 <template>
@@ -39,7 +20,10 @@ const formatDate = (date: string) => {
     <div class="mb-3 flex items-center justify-between gap-2">
       <span class="text-xs font-medium text-slate-500"> #{{ ticket.id }} </span>
 
-      <Badge :variant="getPriorityVariant(ticket.priority)" class="capitalize">
+      <Badge
+        variant="outline"
+        :class="['border-transparent capitalize', getPriorityStyles(ticket.priority)]"
+      >
         {{ ticket.priority }}
       </Badge>
     </div>
@@ -65,7 +49,7 @@ const formatDate = (date: string) => {
       </span>
 
       <span class="shrink-0">
-        {{ formatDate(ticket.createdAt) }}
+        <RelativeTime :timestamp="ticket.createdAt" />
       </span>
     </div>
   </RouterLink>
