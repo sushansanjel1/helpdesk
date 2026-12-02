@@ -41,3 +41,27 @@ export type CreateTicketInput = Omit<
   Ticket,
   'id' | 'createdAt' | 'updatedAt' | 'status' | 'assignee' | 'assigneeId' | 'userId'
 >
+
+/**
+ * Parameters used when fetching tickets from Supabase.
+ */
+export type TicketQueryParams = {
+  searchQuery: string
+  selectedStatus: Ticket['status'][]
+  selectedPriority: Ticket['priority'][]
+  page: number
+  pageSize: number
+  sortOrder: 'newest' | 'oldest'
+}
+
+/**
+ * Paginated ticket response returned by the ticket service.
+ */
+export type PaginatedTickets = {
+  tickets: Ticket[]
+  totalCount: number //tickets matching the current filters, used for pagination
+  allTicketsCount: number // all tickets the current user is allowed to access, regardless of filters
+  page: number
+  pageSize: number
+  totalPages: number
+}

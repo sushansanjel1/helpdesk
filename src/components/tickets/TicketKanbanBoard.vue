@@ -53,6 +53,7 @@ watch(
   },
   { immediate: true },
 )
+
 const handleDragMove = (event: { to: HTMLElement; from: HTMLElement }) => {
   const destinationStatus = event.to.dataset.status as Ticket['status'] | undefined
 

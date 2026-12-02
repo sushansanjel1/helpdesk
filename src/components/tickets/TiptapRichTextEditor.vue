@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { EditorContent, useEditor } from '@tiptap/vue-3'
-import Link from '@tiptap/extension-link'
-import StarterKit from '@tiptap/starter-kit'
-import { Bold, Italic, List, ListOrdered } from 'lucide-vue-next'
 import { sanitizeRichText } from '@/lib/utils'
 import { hasMeaningfulText } from '@/utils/textChecker'
+import Link from '@tiptap/extension-link'
+import StarterKit from '@tiptap/starter-kit'
+import { EditorContent, useEditor } from '@tiptap/vue-3'
+import { Bold, Italic, List, ListOrdered } from 'lucide-vue-next'
+import { computed, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{

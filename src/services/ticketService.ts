@@ -1,5 +1,11 @@
 import { supabase } from '@/lib/supabase'
-import type { CreateTicketInput, Ticket, TicketRow } from '@/types/ticket'
+import type {
+  CreateTicketInput,
+  Ticket,
+  TicketRow,
+  TicketQueryParams,
+  PaginatedTickets,
+} from '@/types/ticket'
 
 // Convert a database ticket into our frontend Ticket type
 const mapTicket = (ticket: TicketRow): Ticket => ({
@@ -22,18 +28,61 @@ const ticketColumns =
 
 export const ticketService = {
   // Fetch tickets visible to the current user
-  async getAll(): Promise<Ticket[]> {
-    const { data, error } = await supabase
-      .from('tickets')
-      .select(ticketColumns)
-      .order('created_at', { ascending: false })
+  async getAll(params: TicketQueryParams): Promise<PaginatedTickets> {
+    const { searchQuery, selectedStatus, selectedPriority, page, pageSize, sortOrder } = params
 
-    if (error) {
-      throw new Error(`Failed to fetch tickets: ${error.message}`)
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+
+    // Fetch the total number of accessible tickets, ignoring filters.
+    const totalCountQuery = supabase.from('tickets').select('id', { count: 'exact', head: true })
+
+    // Build the filtered and paginated ticket query.
+    let query = supabase.from('tickets').select(ticketColumns, { count: 'exact' })
+
+    if (searchQuery.trim()) {
+      const search = searchQuery.trim().replace(/[\\%_]/g, '\\$&')
+
+      if (/^\d+$/.test(search)) {
+        query = query.or(`subject.ilike.%${search}%,id.eq.${Number(search)}`)
+      } else {
+        query = query.ilike('subject', `%${search}%`)
+      }
     }
 
-    return data.map(mapTicket)
+    if (selectedStatus.length > 0) {
+      query = query.in('status', selectedStatus)
+    }
+
+    if (selectedPriority.length > 0) {
+      query = query.in('priority', selectedPriority)
+    }
+
+    query = query.order('created_at', { ascending: sortOrder === 'oldest' }).range(from, to)
+
+    const [ticketsResult, totalResult] = await Promise.all([query, totalCountQuery])
+
+    if (ticketsResult.error) {
+      throw new Error(`Failed to fetch tickets: ${ticketsResult.error.message}`)
+    }
+
+    if (totalResult.error) {
+      throw new Error(`Failed to count tickets: ${totalResult.error.message}`)
+    }
+
+    const totalCount = ticketsResult.count ?? 0
+    const allTicketsCount = totalResult.count ?? 0
+
+    return {
+      tickets: (ticketsResult.data ?? []).map(mapTicket),
+      totalCount,
+      allTicketsCount,
+      page,
+      pageSize,
+      totalPages: Math.ceil(totalCount / pageSize),
+    }
   },
+
   // Fetch the original creator's name through the secure RPC
   async getReporterName(ticketId: number): Promise<string | null> {
     const { data, error } = await supabase.rpc('get_ticket_reporter', {
