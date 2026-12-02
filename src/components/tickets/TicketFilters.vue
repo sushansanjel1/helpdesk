@@ -92,6 +92,13 @@ const hasVisibleFilters = computed(() => {
   )
 })
 
+const hasActiveFilters = computed(
+  () =>
+    searchQuery.value.length > 0 ||
+    selectedStatus.value.length > 0 ||
+    selectedPriority.value.length > 0,
+)
+
 //Clear everything
 const clearFilters = () => {
   searchQuery.value = ''
@@ -176,6 +183,18 @@ watch([searchQuery, selectedStatus, selectedPriority], emitFilters, { deep: true
               <X class="h-3 w-3" />
             </button>
           </span>
+
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            aria-label="Clear all filters"
+            title="Clear all filters"
+            class="ml-auto shrink-0 rounded-sm p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            @pointerdown.stop
+            @click.stop="clearFilters"
+          >
+            <X class="h-4 w-4" />
+          </button>
         </div>
       </DropdownMenuTrigger>
 

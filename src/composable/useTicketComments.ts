@@ -59,12 +59,18 @@ export const useTicketComments = () => {
   }
 
   // Submit a new comment
-  const addComment = async (ticketId: number, content: string, parentCommentId?: string) => {
+  const addComment = async (
+    ticketId: number,
+    content: string,
+    parentCommentId?: string,
+    allowEmptyContent = false,
+  ) => {
     if (isSubmitting.value) return null
 
     const sanitizedContent = sanitizeRichText(content).trim()
+    const normalizedContent = hasMeaningfulText(sanitizedContent) ? sanitizedContent : ''
 
-    if (!hasMeaningfulText(sanitizedContent)) {
+    if (!hasMeaningfulText(normalizedContent) && !allowEmptyContent) {
       errorMessage.value = 'Comment cannot be empty.'
       return null
     }
@@ -84,8 +90,9 @@ export const useTicketComments = () => {
     try {
       const newComment = await ticketCommentService.create({
         ticketId,
-        content: sanitizedContent,
+        content: normalizedContent,
         parentCommentId,
+        allowEmptyContent,
       })
 
       comments.value.push(newComment)

@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui'
+import { Button } from '@/components/ui'
 import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
 import { Download, LoaderCircle, Trash2 } from 'lucide-vue-next'
-import UIImageUploader from '@/components/lib/UIImageUploader.vue'
+import AttachmentDeleteDialog from '@/components/tickets/AttachmentDeleteDialog.vue'
+import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 import ImagePreviewLightbox from '@/components/lib/ImagePreviewLightbox.vue'
 import type { TicketAttachment } from '@/services/ticketAttachmentService'
 
@@ -26,21 +20,16 @@ const props = defineProps<{
 
 const files = defineModel<File[]>('files', { default: () => [] })
 const isDialogOpen = ref(false)
+const isDeleteConfirmationOpen = ref(false)
+const attachmentPendingDelete = ref<TicketAttachment | null>(null)
 const selectedPreview = ref<TicketAttachment | null>(null)
-const canAddImage = computed(
-  () =>
-    !props.isLoading &&
-    !props.error &&
-    !props.isUploading &&
-    props.attachments.length < MAX_TICKET_IMAGE_ATTACHMENTS,
+const existingImageUrls = computed(() => props.attachments.map(({ signedUrl }) => signedUrl))
+const remainingImageSlots = computed(() =>
+  Math.max(0, MAX_TICKET_IMAGE_ATTACHMENTS - props.attachments.length),
 )
-const uploaderFiles = computed<File[] | File | null>({
-  get: () => files.value,
-  set: (value) => {
-    files.value = Array.isArray(value) ? value : value ? [value] : []
-  },
-})
-
+const canAddImage = computed(
+  () => !props.isLoading && !props.error && !props.isUploading && remainingImageSlots.value > 0,
+)
 const emit = defineEmits<{
   upload: [files: File[]]
   remove: [attachment: TicketAttachment]
@@ -71,8 +60,29 @@ watch(
     ) {
       selectedPreview.value = null
     }
+
+    if (
+      attachmentPendingDelete.value &&
+      !attachments.some(({ id }) => id === attachmentPendingDelete.value?.id)
+    ) {
+      isDeleteConfirmationOpen.value = false
+      attachmentPendingDelete.value = null
+    }
   },
 )
+
+function requestDelete(attachment: TicketAttachment) {
+  if (props.deletingAttachmentId !== null) return
+
+  attachmentPendingDelete.value = attachment
+  isDeleteConfirmationOpen.value = true
+}
+
+function confirmDelete() {
+  if (!attachmentPendingDelete.value || props.deletingAttachmentId !== null) return
+
+  emit('remove', attachmentPendingDelete.value)
+}
 
 function uploadFiles() {
   if (!canAddImage.value || files.value.length === 0) return
@@ -87,32 +97,24 @@ function uploadFiles() {
         {{ attachments.length }} / {{ MAX_TICKET_IMAGE_ATTACHMENTS }} images
       </span>
 
-      <Dialog v-model:open="isDialogOpen">
-        <DialogTrigger as-child>
-          <Button size="sm" variant="outline" :disabled="!canAddImage">Add image</Button>
-        </DialogTrigger>
-
-        <DialogContent class="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Add image</DialogTitle>
-          </DialogHeader>
-
-          <UIImageUploader
-            v-model="uploaderFiles"
-            :multiple="false"
-            :max-size="5"
-            :max-files="1"
-            :disabled="!canAddImage"
-          />
-
-          <div class="flex justify-end">
-            <Button :disabled="!canAddImage || files.length === 0" @click="uploadFiles">
-              {{ isUploading ? 'Uploading...' : 'Add image' }}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <Button size="sm" variant="outline" :disabled="!canAddImage" @click="isDialogOpen = true">
+        Add images
+      </Button>
     </div>
+
+    <ImageUploadDialog
+      v-model:open="isDialogOpen"
+      v-model:files="files"
+      title="Add ticket images"
+      description="Select multiple images to upload them together."
+      :multiple="true"
+      :max-files="remainingImageSlots"
+      :existing-image-urls="existingImageUrls"
+      :disabled="!canAddImage"
+      :is-processing="isUploading"
+      confirm-label="Upload images"
+      @confirm="uploadFiles"
+    />
 
     <div v-if="isLoading" class="text-sm text-muted-foreground">Loading attachments...</div>
 
@@ -180,7 +182,7 @@ function uploadFiles() {
           :title="deletingAttachmentId === attachment.id ? 'Removing image...' : 'Remove image'"
           :disabled="deletingAttachmentId !== null"
           class="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white opacity-100 transition hover:bg-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
-          @click.stop="emit('remove', attachment)"
+          @click.stop="requestDelete(attachment)"
         >
           <Trash2 class="size-4" aria-hidden="true" />
         </button>
@@ -192,6 +194,15 @@ function uploadFiles() {
       :src="selectedPreview?.signedUrl ?? ''"
       :alt="selectedPreview?.file_name ?? 'Ticket image'"
       @close="selectedPreview = null"
+    />
+
+    <AttachmentDeleteDialog
+      v-model:open="isDeleteConfirmationOpen"
+      :file-name="attachmentPendingDelete?.file_name ?? null"
+      context-description="this ticket"
+      :is-deleting="deletingAttachmentId !== null"
+      @confirm="confirmDelete"
+      @dismiss="attachmentPendingDelete = null"
     />
   </section>
 </template>

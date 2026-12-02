@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Ticket, Users, Menu, X, Headset } from 'lucide-vue-next'
+import { LayoutDashboard, Ticket, Users, Menu, X, Headset, Trash2 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import {
   DropdownMenu,
@@ -175,6 +175,24 @@ const handleLogout = async () => {
         <Ticket :size="19" />
         <Transition name="sidebar-label">
           <span v-if="!props.isCollapsed">Tickets</span>
+        </Transition>
+      </RouterLink>
+
+      <RouterLink
+        v-if="authStore.isManager"
+        to="/trash"
+        :title="props.isCollapsed ? 'Trash' : undefined"
+        class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors"
+        active-class="bg-blue-50 text-blue-700"
+        :class="[
+          props.isCollapsed ? 'justify-center px-0' : 'gap-3 px-3',
+          $route.path !== '/trash' ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : '',
+        ]"
+        @click="isMobileMenuOpen = false"
+      >
+        <Trash2 :size="19" />
+        <Transition name="sidebar-label">
+          <span v-if="!props.isCollapsed">Trash</span>
         </Transition>
       </RouterLink>
 

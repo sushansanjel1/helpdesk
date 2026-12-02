@@ -7,12 +7,16 @@ import { toast } from 'vue-sonner'
 
 export const useTickets = () => {
   const tickets = ref<Ticket[]>([])
+  const deletedTickets = ref<Ticket[]>([])
 
   //convert isFetching, isCreating, isUpdating, isAssigning to a single isLoading state.
   const isFetching = ref(false)
+  const isFetchingDeletedTickets = ref(false)
   const isCreating = ref(false)
   const isUpdating = ref(false)
   const isAssigning = ref(false)
+  const isDeletingTicket = ref(false)
+  const isRestoringTicket = ref(false)
   const isUpdatingPriority = ref(false)
   const isUpdatingSubject = ref(false)
   const isUpdatingDescription = ref(false)
@@ -22,14 +26,29 @@ export const useTickets = () => {
   const totalPages = ref(0)
   const totalCount = ref(0)
   const allTicketsCount = ref(0)
+  const deletedCurrentPage = ref(1)
+  const deletedPageSize = ref(DEFAULT_TICKET_PAGE_SIZE)
+  const deletedTotalPages = ref(0)
+  const deletedTotalCount = ref(0)
+  const allDeletedTicketsCount = ref(0)
 
   const fetchError = ref<string | null>(null)
+  const deletedFetchError = ref<string | null>(null)
   // Reporter information
   const reporterName = ref<string | null>(null)
   const isFetchingReporterName = ref(false)
 
   let latestFetchRequest = 0
+  let latestDeletedFetchRequest = 0
   let currentQuery: TicketQueryParams = {
+    searchQuery: '',
+    selectedStatus: [],
+    selectedPriority: [],
+    page: 1,
+    pageSize: DEFAULT_TICKET_PAGE_SIZE,
+    sortOrder: 'newest',
+  }
+  let currentDeletedQuery: TicketQueryParams = {
     searchQuery: '',
     selectedStatus: [],
     selectedPriority: [],
@@ -204,6 +223,98 @@ export const useTickets = () => {
     }
 
     await fetchTickets(currentQuery)
+  }
+
+  const fetchDeletedTickets = async (params?: TicketQueryParams): Promise<void> => {
+    if (params) {
+      currentDeletedQuery = {
+        ...params,
+        selectedStatus: [...params.selectedStatus],
+        selectedPriority: [...params.selectedPriority],
+      }
+    }
+
+    let query = {
+      ...currentDeletedQuery,
+      selectedStatus: [...currentDeletedQuery.selectedStatus],
+      selectedPriority: [...currentDeletedQuery.selectedPriority],
+    }
+    const requestId = ++latestDeletedFetchRequest
+
+    isFetchingDeletedTickets.value = true
+    deletedFetchError.value = null
+
+    try {
+      let result = await ticketService.getDeleted(query)
+      if (requestId !== latestDeletedFetchRequest) return
+
+      while (query.page > result.totalPages) {
+        if (result.totalPages === 0) {
+          query = { ...query, page: 1 }
+          result = { ...result, page: 1 }
+          break
+        }
+
+        query = { ...query, page: result.totalPages }
+        result = await ticketService.getDeleted(query)
+        if (requestId !== latestDeletedFetchRequest) return
+      }
+
+      if (requestId !== latestDeletedFetchRequest) return
+
+      currentDeletedQuery = query
+      deletedTickets.value = result.tickets
+      deletedCurrentPage.value = result.page
+      deletedPageSize.value = result.pageSize
+      deletedTotalPages.value = result.totalPages
+      deletedTotalCount.value = result.totalCount
+      allDeletedTicketsCount.value = result.allTicketsCount
+    } catch (err: unknown) {
+      if (requestId !== latestDeletedFetchRequest) return
+      deletedFetchError.value = getErrorMessage(err)
+      toast.error(deletedFetchError.value)
+    } finally {
+      if (requestId === latestDeletedFetchRequest) {
+        isFetchingDeletedTickets.value = false
+      }
+    }
+  }
+
+  const softDeleteTicket = async (ticketId: number): Promise<boolean> => {
+    if (isDeletingTicket.value) return false
+
+    isDeletingTicket.value = true
+
+    try {
+      await ticketService.softDelete(ticketId)
+      toast.success('Ticket moved to trash.')
+      await refreshCurrentQuery()
+      return true
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err))
+      return false
+    } finally {
+      isDeletingTicket.value = false
+    }
+  }
+
+  const restoreTicket = async (ticketId: number): Promise<boolean> => {
+    if (isRestoringTicket.value) return false
+
+    isRestoringTicket.value = true
+
+    try {
+      await ticketService.restore(ticketId)
+      toast.success('Ticket restored successfully.')
+      await refreshCurrentQuery()
+      await fetchDeletedTickets()
+      return true
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err))
+      return false
+    } finally {
+      isRestoringTicket.value = false
+    }
   }
 
   // Fetch ticket reporter
@@ -394,9 +505,12 @@ export const useTickets = () => {
   return {
     fetchTickets,
     fetchAllMatchingTickets,
+    fetchDeletedTickets,
     tickets,
+    deletedTickets,
     addTicket,
     isFetching,
+    isFetchingDeletedTickets,
     isCreating,
     isUpdating,
     isUpdatingSubject,
@@ -409,11 +523,21 @@ export const useTickets = () => {
     updateTicketDescription,
     isUpdatingPriority,
     updateTicketPriority,
+    softDeleteTicket,
+    isDeletingTicket,
+    restoreTicket,
+    isRestoringTicket,
     currentPage,
     pageSize,
     totalPages,
     totalCount,
     allTicketsCount,
+    deletedCurrentPage,
+    deletedPageSize,
+    deletedTotalPages,
+    deletedTotalCount,
+    allDeletedTicketsCount,
+    deletedFetchError,
     reporterName,
     isFetchingReporterName,
     fetchReporterName,

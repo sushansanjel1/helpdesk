@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { CreateTicketInput, Ticket, TicketQueryParams } from '@/types/ticket'
-import { useTickets } from '@/composable/ticket/useTickets'
-import { useAuthStore } from '@/stores/auth'
+import TicketKanbanSkeleton from '@/components/skeleton/TicketKanbanSkeleton.vue'
+import TicketTableSkeleton from '@/components/skeleton/TicketTableSkeleton.vue'
 import CreateTicketModal from '@/components/tickets/CreateTicketModal.vue'
 import TicketFilters from '@/components/tickets/TicketFilters.vue'
-import TicketTable from '@/components/tickets/TicketTable.vue'
 import TicketKanbanBoard from '@/components/tickets/TicketKanbanBoard.vue'
-import TicketTableSkeleton from '@/components/skeleton/TicketTableSkeleton.vue'
-import TicketKanbanSkeleton from '@/components/skeleton/TicketKanbanSkeleton.vue'
+import TicketTable from '@/components/tickets/TicketTable.vue'
 import {
   NativeSelect,
   NativeSelectOption,
@@ -19,8 +15,15 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui'
+import { useTickets } from '@/composable/ticket/useTickets'
+import { useAuthStore } from '@/stores/auth'
+import type { CreateTicketInput, Ticket, TicketQueryParams } from '@/types/ticket'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 // Stores and composables
 const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
 const {
   tickets,
@@ -39,13 +42,26 @@ const {
 // View selection
 type ViewMode = 'kanban' | 'table'
 
-const viewMode = ref<ViewMode>('kanban')
+const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 
 // Customers always use the table.
 // Admin (CSR) and Manager can switch between views.
 const activeView = computed<ViewMode>(() => {
   return authStore.canManageTickets ? viewMode.value : 'table'
 })
+
+const setViewMode = (mode: ViewMode) => {
+  if (!authStore.canManageTickets || mode === viewMode.value) return
+
+  const query = { ...route.query }
+  if (mode === 'table') {
+    query.view = 'table'
+  } else {
+    delete query.view
+  }
+
+  void router.replace({ query })
+}
 
 // Filter values
 const searchQuery = ref('')
@@ -153,10 +169,7 @@ watch(
   currentQueryKey,
   () => {
     const nextNonSearchQueryKey = nonSearchQueryKey.value
-    if (
-      searchDebounceTimer !== undefined &&
-      nextNonSearchQueryKey === lastNonSearchQueryKey
-    ) {
+    if (searchDebounceTimer !== undefined && nextNonSearchQueryKey === lastNonSearchQueryKey) {
       return
     }
 
@@ -208,7 +221,7 @@ onBeforeUnmount(() => {
         >
           <button
             type="button"
-            @click="viewMode = 'kanban'"
+            @click="setViewMode('kanban')"
             :aria-pressed="activeView === 'kanban'"
             :class="
               activeView === 'kanban'
@@ -222,7 +235,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            @click="viewMode = 'table'"
+            @click="setViewMode('table')"
             :aria-pressed="activeView === 'table'"
             :class="
               activeView === 'table'

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Upload } from 'lucide-vue-next'
+import { toast } from 'vue-sonner'
 
 interface Props {
   multiple?: boolean
@@ -8,6 +9,7 @@ interface Props {
   maxSize?: number // In MB
   maxFiles?: number
   disabled?: boolean
+  existingImageUrls?: Array<string | null>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -16,6 +18,7 @@ const props = withDefaults(defineProps<Props>(), {
   maxSize: 5,
   maxFiles: 10,
   disabled: false,
+  existingImageUrls: () => [],
 })
 
 const model = defineModel<File[] | File | null>({
@@ -23,8 +26,10 @@ const model = defineModel<File[] | File | null>({
 })
 
 const isDragging = ref(false)
+const isCheckingDuplicates = defineModel<boolean>('isChecking', { default: false })
 const inputRef = ref<HTMLInputElement | null>(null)
 const errorMessage = ref('')
+const remoteImageHashes = new Map<string, Promise<string>>()
 
 const currentFiles = computed<File[]>(() => {
   if (!model.value) return []
@@ -61,13 +66,13 @@ function isAcceptedType(file: File): boolean {
 }
 
 function openFilePicker() {
-  if (props.disabled) return
+  if (props.disabled || isCheckingDuplicates.value) return
   inputRef.value?.click()
 }
 
 function handleDragOver(event: DragEvent) {
   event.preventDefault()
-  if (!props.disabled) isDragging.value = true
+  if (!props.disabled && !isCheckingDuplicates.value) isDragging.value = true
 }
 
 function handleDragLeave(event: DragEvent) {
@@ -89,67 +94,148 @@ function handleDrop(event: DragEvent) {
   event.preventDefault()
   isDragging.value = false
 
-  if (props.disabled) return
+  if (props.disabled || isCheckingDuplicates.value) return
 
   const files = Array.from(event.dataTransfer?.files ?? [])
-  processFiles(files)
+  void processFiles(files)
 }
 
 function handleFileChange(event: Event) {
   const target = event.target as HTMLInputElement
   const files = Array.from(target.files ?? [])
 
-  processFiles(files)
+  void processFiles(files)
 
   // Allow selecting the same file again
   target.value = ''
 }
 
-function processFiles(files: File[]) {
-  if (!files.length) return
-
-  const validFiles: File[] = []
-  const errors: string[] = []
-
-  for (const file of files) {
-    if (!file.type.toLowerCase().startsWith('image/')) {
-      errors.push(`${file.name} is not an image.`)
-      continue
-    }
-
-    if (!isAcceptedType(file)) {
-      errors.push(`${file.name} has an unsupported image format.`)
-      continue
-    }
-
-    if (file.size > props.maxSize * 1024 * 1024) {
-      errors.push(`${file.name} exceeds ${props.maxSize}MB.`)
-      continue
-    }
-
-    validFiles.push(file)
+async function hashBlob(blob: Blob): Promise<string> {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Secure image verification is unavailable in this browser context.')
   }
 
-  const availableSlots = props.multiple
-    ? Math.max(0, props.maxFiles - currentFiles.value.length)
-    : 1
-  const acceptedFiles = validFiles.slice(0, availableSlots)
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
 
-  if (validFiles.length > availableSlots) {
-    errors.push(
-      props.multiple
-        ? `Maximum ${props.maxFiles} images allowed.`
-        : 'Only one image can be selected.',
+function hashRemoteImage(url: string): Promise<string> {
+  const cachedHash = remoteImageHashes.get(url)
+  if (cachedHash) return cachedHash
+
+  const hashPromise = fetch(url)
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Could not read an existing image (HTTP ${response.status}).`)
+      }
+
+      return response.blob()
+    })
+    .then(hashBlob)
+
+  remoteImageHashes.set(url, hashPromise)
+  void hashPromise.catch(() => remoteImageHashes.delete(url))
+
+  return hashPromise
+}
+
+async function processFiles(files: File[]) {
+  if (!files.length || props.disabled || isCheckingDuplicates.value) return
+
+  isCheckingDuplicates.value = true
+
+  try {
+    const validFiles: File[] = []
+    const errors: string[] = []
+
+    for (const file of files) {
+      if (!file.type.toLowerCase().startsWith('image/')) {
+        errors.push(`${file.name} is not an image.`)
+        continue
+      }
+
+      if (!isAcceptedType(file)) {
+        errors.push(`${file.name} has an unsupported image format.`)
+        continue
+      }
+
+      if (file.size > props.maxSize * 1024 * 1024) {
+        errors.push(`${file.name} exceeds ${props.maxSize}MB.`)
+        continue
+      }
+
+      validFiles.push(file)
+    }
+
+    if (validFiles.length === 0) {
+      errorMessage.value = errors.join(' ')
+      return
+    }
+
+    const existingImageUrls = props.existingImageUrls
+    if (existingImageUrls.some((url) => !url?.trim())) {
+      throw new Error('An existing image could not be checked.')
+    }
+    const availableImageUrls = existingImageUrls.filter((url): url is string =>
+      Boolean(url?.trim()),
     )
+
+    const [existingHashes, selectedHashes, candidateHashes] = await Promise.all([
+      Promise.all(availableImageUrls.map(hashRemoteImage)),
+      Promise.all(currentFiles.value.map(hashBlob)),
+      Promise.all(validFiles.map(hashBlob)),
+    ])
+
+    const knownHashes = new Set([...existingHashes, ...selectedHashes])
+    const uniqueFiles: File[] = []
+    let duplicateCount = 0
+
+    validFiles.forEach((file, index) => {
+      const hash = candidateHashes[index]
+      if (!hash) return
+
+      if (knownHashes.has(hash)) {
+        duplicateCount += 1
+        return
+      }
+
+      knownHashes.add(hash)
+      uniqueFiles.push(file)
+    })
+
+    if (duplicateCount > 0) {
+      toast.error(
+        duplicateCount === 1
+          ? 'This image is already attached and was not added.'
+          : `${duplicateCount} duplicate images are already attached and were not added.`,
+      )
+    }
+
+    const availableSlots = props.multiple
+      ? Math.max(0, props.maxFiles - currentFiles.value.length)
+      : 1
+    const acceptedFiles = uniqueFiles.slice(0, availableSlots)
+
+    if (uniqueFiles.length > availableSlots) {
+      errors.push(
+        props.multiple
+          ? `Maximum ${props.maxFiles} images allowed.`
+          : 'Only one image can be selected.',
+      )
+    }
+
+    errorMessage.value = errors.join(' ')
+
+    if (!acceptedFiles.length) return
+
+    const nextFiles = props.multiple ? [...currentFiles.value, ...acceptedFiles] : acceptedFiles
+    model.value = props.multiple ? nextFiles : (nextFiles[0] ?? null)
+  } catch {
+    errorMessage.value = 'Unable to verify duplicates against existing images. Please try again.'
+    toast.error(errorMessage.value)
+  } finally {
+    isCheckingDuplicates.value = false
   }
-
-  errorMessage.value = errors.join(' ')
-
-  if (!acceptedFiles.length) return
-
-  const nextFiles = props.multiple ? [...currentFiles.value, ...acceptedFiles] : acceptedFiles
-
-  model.value = props.multiple ? nextFiles : (nextFiles[0] ?? null)
 }
 </script>
 
@@ -161,7 +247,7 @@ function processFiles(files: File[]) {
       :accept="accept"
       :multiple="multiple"
       class="hidden"
-      :disabled="disabled"
+      :disabled="disabled || isCheckingDuplicates"
       @click.stop
       @change="handleFileChange"
     />
@@ -169,14 +255,15 @@ function processFiles(files: File[]) {
     <!-- Dropzone -->
     <div
       role="button"
-      :tabindex="disabled ? -1 : 0"
-      :aria-disabled="disabled"
+      :tabindex="disabled || isCheckingDuplicates ? -1 : 0"
+      :aria-disabled="disabled || isCheckingDuplicates"
+      :aria-busy="isCheckingDuplicates"
       aria-label="Choose or drop image files"
       class="flex w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors"
       :class="[
-        isDragging && !disabled
+        isDragging && !disabled && !isCheckingDuplicates
           ? 'border-primary bg-primary/5'
-          : disabled
+          : disabled || isCheckingDuplicates
             ? 'cursor-not-allowed border-muted-foreground/30 bg-muted/20 opacity-50'
             : 'border-muted-foreground/30 bg-muted/20 hover:border-primary/60 hover:bg-muted/40',
       ]"
@@ -192,7 +279,13 @@ function processFiles(files: File[]) {
       </div>
 
       <p class="text-sm font-semibold">
-        {{ isDragging ? 'Drop your images here' : 'Drag and drop your images here' }}
+        {{
+          isCheckingDuplicates
+            ? 'Checking for duplicates...'
+            : isDragging
+              ? 'Drop your images here'
+              : 'Drag and drop your images here'
+        }}
       </p>
 
       <p class="mt-1 text-sm text-muted-foreground">

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { useTickets } from '@/composable/ticket/useTickets'
@@ -12,10 +12,12 @@ import TicketHeader from '@/components/tickets/details/TicketHeader.vue'
 import TicketDescription from '@/components/tickets/details/TicketDescription.vue'
 import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vue'
 import TicketDetailsSidebar from '@/components/tickets/details/TicketDetailsSidebar.vue'
+import TicketDeleteDialog from '@/components/tickets/details/TicketDeleteDialog.vue'
 import TicketComments from '@/components/tickets/comments/TicketComments.vue'
 import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const {
   tickets,
@@ -35,7 +37,10 @@ const {
   reporterName,
   isFetchingReporterName,
   fetchReporterName,
+  softDeleteTicket,
+  isDeletingTicket,
 } = useTickets()
+const isDeleteDialogOpen = ref(false)
 
 const descriptionEditor = ref<{
   closeEditor: () => void
@@ -223,6 +228,16 @@ const handleDescriptionSave = async (description: string) => {
   }
 }
 
+const handleTicketDelete = async () => {
+  if (!ticket.value || isDeletingTicket.value) return
+
+  const deleted = await softDeleteTicket(ticket.value.id)
+  if (!deleted) return
+
+  isDeleteDialogOpen.value = false
+  await router.push({ name: 'tickets' })
+}
+
 //Initial data fetching
 onMounted(() => {
   fetchTickets()
@@ -299,10 +314,12 @@ onMounted(() => {
             :csrs="csrs"
             :is-manager="authStore.isManager"
             :is-admin="authStore.isAdmin"
+            :is-customer="authStore.isCustomer"
             :current-user-id="authStore.profile?.id ?? null"
             :can-manage-tickets="authStore.canManageTickets"
             :is-fetching-csrs="isFetchingCsrs"
             :is-assigning="isAssigning"
+            :is-deleting-ticket="isDeletingTicket"
             :is-updating="isUpdating"
             :is-updating-priority="isUpdatingPriority"
             :available-actions="availableActions"
@@ -311,11 +328,20 @@ onMounted(() => {
             @status-change="handleStatusChange"
             @priority-change="handlePriorityChange"
             @assign="handleAssignment"
+            @delete="isDeleteDialogOpen = true"
             :reporter-name="reporterName"
             :is-fetching-reporter-name="isFetchingReporterName"
           />
         </div>
       </div>
     </div>
+
+    <TicketDeleteDialog
+      v-model:open="isDeleteDialogOpen"
+      :ticket="ticket ?? null"
+      :is-deleting="isDeletingTicket"
+      @confirm="handleTicketDelete"
+      @dismiss="isDeleteDialogOpen = false"
+    />
   </main>
 </template>

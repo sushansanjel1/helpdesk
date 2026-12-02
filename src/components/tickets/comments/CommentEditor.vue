@@ -74,7 +74,9 @@ const closeEditor = () => {
         <button
           type="button"
           aria-label="Submit comment"
-          :disabled="props.isSubmitting || !hasMeaningfulText(props.content)"
+          :disabled="
+            props.isSubmitting || (!hasMeaningfulText(props.content) && attachments.length === 0)
+          "
           class="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           @click="emit('submit')"
         >

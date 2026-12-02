@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ErrorObject } from '@vuelidate/core'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   Button,
   Input,
@@ -14,7 +14,7 @@ import {
   FieldGroup,
 } from '@/components/ui'
 import { LoaderCircle } from 'lucide-vue-next'
-import UIImageUploader from '../lib/UIImageUploader.vue'
+import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 import UIImagePreview from '../lib/UIImagePreview.vue'
 import TiptapRichTextEditor from './TiptapRichTextEditor.vue'
 import {
@@ -65,6 +65,23 @@ const imagesModel = computed({
   get: () => props.images,
   set: (value) => emit('update:images', Array.isArray(value) ? value : []),
 })
+const isImageDialogOpen = ref(false)
+const stagedImages = ref<File[]>([])
+
+const openImageDialog = () => {
+  stagedImages.value = [...imagesModel.value]
+  isImageDialogOpen.value = true
+}
+
+const cancelImageDialog = () => {
+  stagedImages.value = []
+}
+
+const saveImages = () => {
+  imagesModel.value = [...stagedImages.value]
+  stagedImages.value = []
+  isImageDialogOpen.value = false
+}
 </script>
 
 <template>
@@ -117,14 +134,27 @@ const imagesModel = computed({
       <Field class="gap-2">
         <FieldLabel for="images" class="font-medium text-slate-700"> Images </FieldLabel>
 
-        <UIImageUploader
-          v-model="imagesModel"
-          multiple
-          :max-size="5"
-          :max-files="MAX_TICKET_IMAGE_ATTACHMENTS"
-        />
+        <Button type="button" variant="outline" :disabled="props.isSaving" @click="openImageDialog">
+          Add images
+          <span v-if="imagesModel.length"
+            >({{ imagesModel.length }}/{{ MAX_TICKET_IMAGE_ATTACHMENTS }})</span
+          >
+        </Button>
 
         <UIImagePreview v-if="imagesModel.length" v-model="imagesModel" multiple class="mt-3" />
+
+        <ImageUploadDialog
+          v-model:open="isImageDialogOpen"
+          v-model:files="stagedImages"
+          title="Add ticket images"
+          description="Add up to five images. Each image can be up to 5 MB."
+          :max-size="5"
+          :max-files="MAX_TICKET_IMAGE_ATTACHMENTS"
+          :disabled="props.isSaving"
+          confirm-label="Done"
+          @cancel="cancelImageDialog"
+          @confirm="saveImages"
+        />
       </Field>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -9,9 +9,13 @@ import {
   TableHead,
   TableRow,
   TableCell,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from '@/components/ui'
 import RelativeTime from '@/components/lib/RelativeTime.vue'
 import { getPriorityStyles } from '@/utils/priorityStyles'
+import { MoveUpRight } from 'lucide-vue-next'
 
 // Props received from the parent component
 defineProps<{
@@ -33,7 +37,6 @@ function getStatusVariant(status: Ticket['status']) {
       return 'secondary'
   }
 }
-
 </script>
 
 <template>
@@ -111,7 +114,6 @@ function getStatusVariant(status: Ticket['status']) {
             v-for="ticket in tickets"
             :key="ticket.id"
             class="cursor-pointer border-0 bg-white transition-colors hover:bg-slate-50"
-            @click="$router.push({ name: 'ticket-details', params: { id: ticket.id } })"
           >
             <TableCell class="rounded-l-xl px-5 py-4 font-medium tabular-nums text-slate-500">
               #{{ ticket.id }}
@@ -142,6 +144,24 @@ function getStatusVariant(status: Ticket['status']) {
             <TableCell class="rounded-r-xl px-5 py-4 text-xs text-slate-500">
               <RelativeTime v-if="ticket.updatedAt" :timestamp="ticket.updatedAt" />
               <span v-else>—</span>
+            </TableCell>
+
+            <TableCell class="px-5 py-4">
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    type="button"
+                    aria-label="View ticket details"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                    @click="$router.push({ name: 'ticket-details', params: { id: ticket.id } })"
+                  >
+                    <MoveUpRight class="h-4 w-4" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent class="px-3 py-2 text-center text-sm">
+                  View ticket details
+                </TooltipContent>
+              </Tooltip>
             </TableCell>
           </TableRow>
 

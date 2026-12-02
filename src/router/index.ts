@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { supabase } from '@/lib/supabase.ts'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -30,6 +31,12 @@ const router = createRouter({
           component: () => import('../views/TicketDetailsView.vue'),
         },
         {
+          path: 'trash',
+          name: 'trash',
+          component: () => import('../views/TicketTrashView.vue'),
+          meta: { requiresManager: true },
+        },
+        {
           path: 'account',
           name: 'my-account',
           component: () => import('../views/MyAccountView.vue'),
@@ -53,6 +60,17 @@ router.beforeEach(async (to) => {
   // Redirect logged-out users from protected pages
   if (to.meta.requiresAuth && !session) {
     return '/login'
+  }
+
+  if (to.meta.requiresManager && session) {
+    const authStore = useAuthStore()
+    if (!authStore.profile) {
+      await authStore.fetchProfile()
+    }
+
+    if (!authStore.isManager) {
+      return '/dashboard'
+    }
   }
 
   // Redirect logged-in users away from the login page

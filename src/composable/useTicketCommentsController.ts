@@ -33,7 +33,7 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
 
   const draft = ref('')
   const draftImages = ref<File[]>([])
-  const isEditorExpanded = ref(false)
+  const isEditorExpanded = ref(true)
   const editingCommentId = ref<string | null>(null)
   const editDraft = ref('')
   const editImages = ref<File[]>([])
@@ -68,6 +68,10 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
 
   const openAttachmentDialog = (target: AttachmentDialogTarget) => {
     if (isCommentSubmissionProcessing.value || isSubmitting.value) return
+    if (target.type === 'edit' && isFetchingAttachments.value) {
+      toast.error('Wait until the existing comment images finish loading.')
+      return
+    }
 
     attachmentDialogTarget.value = target
 
@@ -139,9 +143,11 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
     (comment.userId === authStore.profile?.id ? authStore.profile.avatarUrl : null)
 
   const currentUserId = computed(() => authStore.profile?.id ?? null)
-  const canSubmit = computed(() => hasMeaningfulText(draft.value))
+  const canSubmit = computed(() => hasMeaningfulText(draft.value) || draftImages.value.length > 0)
   const canSaveEdit = computed(() => hasMeaningfulText(editDraft.value))
-  const canSubmitReply = computed(() => hasMeaningfulText(replyDraft.value))
+  const canSubmitReply = computed(
+    () => hasMeaningfulText(replyDraft.value) || replyImages.value.length > 0,
+  )
   const topLevelComments = computed(() =>
     comments.value.filter((comment) => !comment.parentCommentId),
   )
@@ -168,15 +174,23 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
     return Math.max(0, MAX_COMMENT_IMAGE_ATTACHMENTS - attachmentsFor(target.commentId).length)
   })
 
-  const removeAttachment = async (attachment: CommentAttachment) => {
+  const attachmentDialogExistingImageUrls = computed(() => {
+    const target = attachmentDialogTarget.value
+    if (target?.type !== 'edit') return []
+
+    return attachmentsFor(target.commentId).map(({ signedUrl }) => signedUrl)
+  })
+
+  const removeAttachment = async (attachment: CommentAttachment): Promise<boolean> => {
     const removed = await deleteCommentAttachment(attachment)
 
     if (!removed) {
       toast.error(errorMessage.value ?? 'Failed to remove comment image.')
-      return
+      return false
     }
 
     toast.success('Comment image removed.')
+    return true
   }
 
   const startEditing = (comment: TicketComment) => {
@@ -256,7 +270,12 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
 
     try {
       const files = [...replyImages.value]
-      const reply = await addComment(ticketId.value, replyDraft.value, parentCommentId)
+      const reply = await addComment(
+        ticketId.value,
+        replyDraft.value,
+        parentCommentId,
+        files.length > 0,
+      )
 
       if (!reply) {
         toast.error(errorMessage.value ?? 'Failed to add reply.')
@@ -336,7 +355,7 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
 
     try {
       const files = [...draftImages.value]
-      const comment = await addComment(ticketId.value, draft.value)
+      const comment = await addComment(ticketId.value, draft.value, undefined, files.length > 0)
 
       if (!comment) {
         toast.error(errorMessage.value ?? 'Failed to add comment.')
@@ -380,6 +399,7 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
     isAttachmentDialogOpen,
     attachmentDialogTitle,
     attachmentDialogMaxFiles,
+    attachmentDialogExistingImageUrls,
     currentUserId,
     canSubmit,
     canSaveEdit,

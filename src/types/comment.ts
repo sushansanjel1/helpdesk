@@ -30,6 +30,7 @@ export type CreateCommentInput = {
   ticketId: number
   content: string
   parentCommentId?: string | null
+  allowEmptyContent?: boolean
 }
 
 export type UpdateCommentInput = {
