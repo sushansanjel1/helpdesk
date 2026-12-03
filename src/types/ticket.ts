@@ -10,6 +10,7 @@ export type TicketRow = {
   assignee_id: string | null
   created_at: string
   updated_at: string
+  deleted_at: string | null
   user_id: string | null
 }
 
@@ -29,6 +30,7 @@ export type Ticket = {
   assigneeId: string | null
   createdAt: string
   updatedAt: string | null
+  deletedAt: string | null
   userId: string | null
 }
 
@@ -39,5 +41,36 @@ export type TicketStatusAction = {
 
 export type CreateTicketInput = Omit<
   Ticket,
-  'id' | 'createdAt' | 'updatedAt' | 'status' | 'assignee' | 'assigneeId' | 'userId'
+  | 'id'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'deletedAt'
+  | 'status'
+  | 'assignee'
+  | 'assigneeId'
+  | 'userId'
 >
+
+/**
+ * Parameters used when fetching tickets from Supabase.
+ */
+export type TicketQueryParams = {
+  searchQuery: string
+  selectedStatus: Ticket['status'][]
+  selectedPriority: Ticket['priority'][]
+  page: number
+  pageSize: number
+  sortOrder: 'newest' | 'oldest'
+}
+
+/**
+ * Paginated ticket response returned by the ticket service.
+ */
+export type PaginatedTickets = {
+  tickets: Ticket[]
+  totalCount: number //tickets matching the current filters, used for pagination
+  allTicketsCount: number // all tickets the current user is allowed to access, regardless of filters
+  page: number
+  pageSize: number
+  totalPages: number
+}

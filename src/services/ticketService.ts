@@ -1,5 +1,11 @@
 import { supabase } from '@/lib/supabase'
-import type { CreateTicketInput, Ticket, TicketRow } from '@/types/ticket'
+import type {
+  CreateTicketInput,
+  Ticket,
+  TicketRow,
+  TicketQueryParams,
+  PaginatedTickets,
+} from '@/types/ticket'
 
 // Convert a database ticket into our frontend Ticket type
 const mapTicket = (ticket: TicketRow): Ticket => ({
@@ -14,26 +20,156 @@ const mapTicket = (ticket: TicketRow): Ticket => ({
   assigneeId: ticket.assignee_id,
   createdAt: ticket.created_at,
   updatedAt: typeof ticket.updated_at === 'string' ? ticket.updated_at : null,
+  deletedAt: ticket.deleted_at,
   userId: ticket.user_id,
 })
 
 const ticketColumns =
-  'id, subject, description, category, priority, type, status, assignee, assignee_id, created_at, updated_at, user_id'
+  'id, subject, description, category, priority, type, status, assignee, assignee_id, created_at, updated_at, deleted_at, user_id'
 
 export const ticketService = {
   // Fetch tickets visible to the current user
-  async getAll(): Promise<Ticket[]> {
-    const { data, error } = await supabase
-      .from('tickets')
-      .select(ticketColumns)
-      .order('created_at', { ascending: false })
+  async getAll(params: TicketQueryParams): Promise<PaginatedTickets> {
+    const { searchQuery, selectedStatus, selectedPriority, page, pageSize, sortOrder } = params
 
-    if (error) {
-      throw new Error(`Failed to fetch tickets: ${error.message}`)
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+
+    // Fetch the total number of accessible tickets, ignoring filters.
+    const totalCountQuery = supabase
+      .from('tickets')
+      .select('id', { count: 'exact', head: true })
+      .is('deleted_at', null)
+
+    // Build the filtered and paginated ticket query.
+    let query = supabase
+      .from('tickets')
+      .select(ticketColumns, { count: 'exact' })
+      .is('deleted_at', null)
+
+    if (searchQuery.trim()) {
+      const search = searchQuery.trim().replace(/[\\%_]/g, '\\$&')
+
+      if (/^\d+$/.test(search)) {
+        query = query.or(`subject.ilike.%${search}%,id.eq.${Number(search)}`)
+      } else {
+        query = query.ilike('subject', `%${search}%`)
+      }
     }
 
-    return data.map(mapTicket)
+    if (selectedStatus.length > 0) {
+      query = query.in('status', selectedStatus)
+    }
+
+    if (selectedPriority.length > 0) {
+      query = query.in('priority', selectedPriority)
+    }
+
+    query = query.order('created_at', { ascending: sortOrder === 'oldest' }).range(from, to)
+
+    const [ticketsResult, totalResult] = await Promise.all([query, totalCountQuery])
+
+    if (ticketsResult.error) {
+      throw new Error(`Failed to fetch tickets: ${ticketsResult.error.message}`)
+    }
+
+    if (totalResult.error) {
+      throw new Error(`Failed to count tickets: ${totalResult.error.message}`)
+    }
+
+    const totalCount = ticketsResult.count ?? 0
+    const allTicketsCount = totalResult.count ?? 0
+
+    return {
+      tickets: (ticketsResult.data ?? []).map(mapTicket),
+      totalCount,
+      allTicketsCount,
+      page,
+      pageSize,
+      totalPages: Math.ceil(totalCount / pageSize),
+    }
   },
+
+  // Fetch deleted tickets visible to the current user.
+  async getDeleted(params: TicketQueryParams): Promise<PaginatedTickets> {
+    const { searchQuery, selectedStatus, selectedPriority, page, pageSize, sortOrder } = params
+
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+
+    const totalCountQuery = supabase
+      .from('tickets')
+      .select('id', { count: 'exact', head: true })
+      .not('deleted_at', 'is', null)
+
+    let query = supabase
+      .from('tickets')
+      .select(ticketColumns, { count: 'exact' })
+      .not('deleted_at', 'is', null)
+
+    if (searchQuery.trim()) {
+      const search = searchQuery.trim().replace(/[\\%_]/g, '\\$&')
+
+      if (/^\d+$/.test(search)) {
+        query = query.or(`subject.ilike.%${search}%,id.eq.${Number(search)}`)
+      } else {
+        query = query.ilike('subject', `%${search}%`)
+      }
+    }
+
+    if (selectedStatus.length > 0) {
+      query = query.in('status', selectedStatus)
+    }
+
+    if (selectedPriority.length > 0) {
+      query = query.in('priority', selectedPriority)
+    }
+
+    query = query.order('created_at', { ascending: sortOrder === 'oldest' }).range(from, to)
+
+    const [ticketsResult, totalResult] = await Promise.all([query, totalCountQuery])
+
+    if (ticketsResult.error) {
+      throw new Error(`Failed to fetch deleted tickets: ${ticketsResult.error.message}`)
+    }
+
+    if (totalResult.error) {
+      throw new Error(`Failed to count deleted tickets: ${totalResult.error.message}`)
+    }
+
+    const totalCount = ticketsResult.count ?? 0
+    const allTicketsCount = totalResult.count ?? 0
+
+    return {
+      tickets: (ticketsResult.data ?? []).map(mapTicket),
+      totalCount,
+      allTicketsCount,
+      page,
+      pageSize,
+      totalPages: Math.ceil(totalCount / pageSize),
+    }
+  },
+
+  async softDelete(ticketId: number): Promise<void> {
+    const { error } = await supabase.rpc('soft_delete_ticket', {
+      p_ticket_id: ticketId,
+    })
+
+    if (error) {
+      throw new Error(`Failed to soft-delete ticket: ${error.message}`)
+    }
+  },
+
+  async restore(ticketId: number): Promise<void> {
+    const { error } = await supabase.rpc('restore_ticket', {
+      p_ticket_id: ticketId,
+    })
+
+    if (error) {
+      throw new Error(`Failed to restore ticket: ${error.message}`)
+    }
+  },
+
   // Fetch the original creator's name through the secure RPC
   async getReporterName(ticketId: number): Promise<string | null> {
     const { data, error } = await supabase.rpc('get_ticket_reporter', {

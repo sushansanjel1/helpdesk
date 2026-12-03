@@ -1,87 +1,38 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { Pencil, Camera } from 'lucide-vue-next'
+import { Camera } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
-import { Button } from '../ui'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../ui/alert-dialog'
+import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 
 const authStore = useAuthStore()
 
-const emit = defineEmits<{
-  (event: 'edit-profile'): void
-}>()
-
 const userName = computed(() => authStore.profile?.fullName || 'User')
+const existingAvatarImageUrls = computed(() => {
+  const avatarUrl = authStore.profile?.avatarUrl
+  return avatarUrl ? [avatarUrl] : []
+})
 
-const avatarInput = ref<HTMLInputElement | null>(null)
-const selectedImage = ref<File | null>(null)
-const showUploadConfirmation = ref(false)
+const avatarDialogOpen = ref(false)
+const avatarFiles = ref<File[]>([])
 
-// Open image picker
-const openAvatarPicker = () => {
-  avatarInput.value?.click()
-}
-
-// Handle selected image
-const handleAvatarSelected = async (event: Event) => {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-
-  if (!file) return
-
-  // Validate image type
-  const allowedTypes = ['image/png', 'image/jpeg', 'image/webp']
-
-  if (!allowedTypes.includes(file.type)) {
-    toast.error('Please select a PNG, JPEG, or WebP image.')
-    input.value = ''
-    return
-  }
-
-  // Validate image size (2 MB)
-  if (file.size > 2 * 1024 * 1024) {
-    toast.error('Image size must be less than 2 MB.')
-    input.value = ''
-    return
-  }
-
-  selectedImage.value = file
-  showUploadConfirmation.value = true
-
-  //Reset the input so the same image can be selected again if cancelled.
-  input.value = ''
-}
-
-const confirmImageUpload = async () => {
-  if (!selectedImage.value) return
-
-  const file = selectedImage.value
-  showUploadConfirmation.value = false
+const uploadAvatar = async () => {
+  const file = avatarFiles.value[0]
+  if (!file || authStore.isUploadingAvatar) return
 
   try {
     await authStore.uploadAvatar(file)
     toast.success('Profile picture updated successfully.')
+    avatarDialogOpen.value = false
+    avatarFiles.value = []
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to upload profile picture.'
     toast.error(message)
-  } finally {
-    selectedImage.value = null
   }
 }
 
-const cancelImageUpload = () => {
-  selectedImage.value = null
-  showUploadConfirmation.value = false
+const cancelAvatarUpload = () => {
+  avatarFiles.value = []
 }
 </script>
 
@@ -114,7 +65,7 @@ const cancelImageUpload = () => {
             title="Change profile picture"
             :disabled="authStore.isUploadingAvatar"
             class="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-            @click="openAvatarPicker"
+            @click="avatarDialogOpen = true"
           >
             <Camera v-if="!authStore.isUploadingAvatar" :size="14" />
 
@@ -124,15 +75,6 @@ const cancelImageUpload = () => {
             />
           </button>
         </div>
-
-        <!-- Hidden file input -->
-        <input
-          ref="avatarInput"
-          type="file"
-          accept="image/png, image/jpeg, image/webp"
-          class="hidden"
-          @change="handleAvatarSelected"
-        />
 
         <!-- User information -->
         <div>
@@ -145,34 +87,23 @@ const cancelImageUpload = () => {
           </p>
         </div>
       </div>
-
-      <!-- Edit profile button -->
-      <Button class="gap-2" @click="emit('edit-profile')">
-        <Pencil :size="16" />
-        Edit Profile
-      </Button>
     </div>
 
-    <AlertDialog v-model:open="showUploadConfirmation">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Update Profile Picture?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Are you sure you want to upload this image as your new profile picture?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-
-        <AlertDialogFooter>
-          <AlertDialogCancel @click="cancelImageUpload"> Cancel </AlertDialogCancel>
-
-          <AlertDialogAction
-            :disabled="authStore.isUploadingAvatar || !selectedImage"
-            @click="confirmImageUpload"
-          >
-            Upload Picture
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ImageUploadDialog
+      v-model:open="avatarDialogOpen"
+      v-model:files="avatarFiles"
+      title="Update Profile Picture"
+      description="Choose a PNG, JPEG, or WebP image up to 2 MB."
+      accept="image/png, image/jpeg, image/webp"
+      :max-size="2"
+      :max-files="1"
+      :multiple="false"
+      :existing-image-urls="existingAvatarImageUrls"
+      :is-processing="authStore.isUploadingAvatar"
+      confirm-label="Upload picture"
+      processing-label="Uploading..."
+      @cancel="cancelAvatarUpload"
+      @confirm="uploadAvatar"
+    />
   </div>
 </template>

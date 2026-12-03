@@ -1,24 +1,50 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
-import type { Ticket, CreateTicketInput } from '@/types/ticket'
-import { useTickets } from '@/composable/ticket/useTickets'
-import { useAuthStore } from '@/stores/auth'
+import TicketKanbanSkeleton from '@/components/skeleton/TicketKanbanSkeleton.vue'
+import TicketTableSkeleton from '@/components/skeleton/TicketTableSkeleton.vue'
 import CreateTicketModal from '@/components/tickets/CreateTicketModal.vue'
 import TicketFilters from '@/components/tickets/TicketFilters.vue'
-import TicketTable from '@/components/tickets/TicketTable.vue'
 import TicketKanbanBoard from '@/components/tickets/TicketKanbanBoard.vue'
-import TicketTableSkeleton from '@/components/skeleton/TicketTableSkeleton.vue'
-import TicketKanbanSkeleton from '@/components/skeleton/TicketKanbanSkeleton.vue'
-
+import TicketTable from '@/components/tickets/TicketTable.vue'
+import {
+  NativeSelect,
+  NativeSelectOption,
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui'
+import { useTickets } from '@/composable/ticket/useTickets'
+import { useAuthStore } from '@/stores/auth'
+import type { CreateTicketInput, Ticket, TicketQueryParams } from '@/types/ticket'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 // Stores and composables
 const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
-const { tickets, addTicket, fetchTickets, updateTicketStatus, isFetching } = useTickets()
+const {
+  tickets,
+  addTicket,
+  fetchTickets,
+  fetchAllMatchingTickets,
+  updateTicketStatus,
+  softDeleteTickets,
+  isFetching,
+  isDeletingTicket,
+  currentPage,
+  pageSize,
+  totalPages,
+  totalCount,
+  allTicketsCount,
+} = useTickets()
 
 // View selection
 type ViewMode = 'kanban' | 'table'
 
-const viewMode = ref<ViewMode>('kanban')
+const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 
 // Customers always use the table.
 // Admin (CSR) and Manager can switch between views.
@@ -26,12 +52,38 @@ const activeView = computed<ViewMode>(() => {
   return authStore.canManageTickets ? viewMode.value : 'table'
 })
 
+const canDeleteTicket = (ticket: Ticket) => {
+  const currentUserId = authStore.profile?.id
+
+  if (authStore.isManager) return true
+  if (currentUserId == null) return false
+
+  return (
+    (authStore.isAdmin && ticket.assigneeId === currentUserId) ||
+    (authStore.isCustomer && ticket.userId === currentUserId)
+  )
+}
+
+const setViewMode = (mode: ViewMode) => {
+  if (!authStore.canManageTickets || mode === viewMode.value) return
+
+  const query = { ...route.query }
+  if (mode === 'table') {
+    query.view = 'table'
+  } else {
+    delete query.view
+  }
+
+  void router.replace({ query })
+}
+
 // Filter values
 const searchQuery = ref('')
-const selectedStatus = ref<string[]>([])
-const selectedPriority = ref<string[]>([])
-
-const totalNoOfTickets = computed(() => tickets.value.length)
+const debouncedSearchQuery = ref('')
+const selectedStatus = ref<Ticket['status'][]>([])
+const selectedPriority = ref<Ticket['priority'][]>([])
+const sortOrder = ref<TicketQueryParams['sortOrder']>('newest')
+let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined
 
 // Ticket creation
 const handleSaveTicket = async (
@@ -47,39 +99,109 @@ const handleFilterChange = (filters: {
   selectedStatus: string[]
   selectedPriority: string[]
 }) => {
-  searchQuery.value = filters.searchQuery
-  selectedStatus.value = filters.selectedStatus
-  selectedPriority.value = filters.selectedPriority
+  const searchChanged = searchQuery.value !== filters.searchQuery
+  const statusChanged =
+    JSON.stringify(selectedStatus.value) !== JSON.stringify(filters.selectedStatus)
+  const priorityChanged =
+    JSON.stringify(selectedPriority.value) !== JSON.stringify(filters.selectedPriority)
+
+  if (searchChanged || statusChanged || priorityChanged) {
+    currentPage.value = 1
+  }
+
+  if (searchChanged) {
+    searchQuery.value = filters.searchQuery
+
+    if (searchDebounceTimer !== undefined) {
+      clearTimeout(searchDebounceTimer)
+    }
+
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = undefined
+      debouncedSearchQuery.value = searchQuery.value
+    }, 450)
+  }
+
+  if (statusChanged) {
+    selectedStatus.value = filters.selectedStatus.filter(
+      (status): status is Ticket['status'] =>
+        status === 'open' ||
+        status === 'in-progress' ||
+        status === 'resolved' ||
+        status === 'closed',
+    )
+  }
+
+  if (priorityChanged) {
+    selectedPriority.value = filters.selectedPriority
+  }
 }
 
-// Common filtering: Search + Priority
-const searchedAndPriorityFilteredTickets = computed(() => {
-  return tickets.value.filter((ticket) => {
-    const query = searchQuery.value.toLowerCase().trim()
+const currentQuery = computed<TicketQueryParams>(() => ({
+  searchQuery: debouncedSearchQuery.value.trim(),
+  selectedStatus: activeView.value === 'table' ? selectedStatus.value : [],
+  selectedPriority: selectedPriority.value,
+  page: currentPage.value,
+  pageSize: pageSize.value,
+  sortOrder: sortOrder.value,
+}))
 
-    const matchesSearch =
-      ticket.subject.toLowerCase().includes(query) || String(ticket.id).includes(query)
+const currentQueryKey = computed(() => JSON.stringify([currentQuery.value, activeView.value]))
+const nonSearchQueryKey = computed(() =>
+  JSON.stringify({
+    view: activeView.value,
+    selectedStatus: currentQuery.value.selectedStatus,
+    selectedPriority: currentQuery.value.selectedPriority,
+    pageSize: pageSize.value,
+    sortOrder: sortOrder.value,
+  }),
+)
+let lastNonSearchQueryKey = ''
 
-    const matchesPriority =
-      selectedPriority.value.length === 0 || selectedPriority.value.includes(ticket.priority)
+const displayedStart = computed(() =>
+  totalCount.value === 0 ? 0 : (currentPage.value - 1) * pageSize.value + 1,
+)
+const displayedEnd = computed(() => Math.min(currentPage.value * pageSize.value, totalCount.value))
 
-    return matchesSearch && matchesPriority
-  })
-})
+const goToPage = (page: number) => {
+  if (page < 1 || page > totalPages.value || page === currentPage.value) return
+  currentPage.value = page
+}
 
-// Table filtering: Search + Priority + Status
-const tableFilteredTickets = computed(() => {
-  return searchedAndPriorityFilteredTickets.value.filter((ticket) => {
-    const matchesStatus =
-      selectedStatus.value.length === 0 || selectedStatus.value.includes(ticket.status)
+const handlePageSizeChange = (event: Event) => {
+  const target = event.target
+  if (!(target instanceof HTMLSelectElement)) return
 
-    return matchesStatus
-  })
-})
+  const newPageSize = Number(target.value)
+  if (![10, 20, 50].includes(newPageSize) || newPageSize === pageSize.value) return
 
-// Fetch tickets
-onMounted(() => {
-  fetchTickets()
+  currentPage.value = 1
+  pageSize.value = newPageSize
+}
+
+watch(
+  currentQueryKey,
+  () => {
+    const nextNonSearchQueryKey = nonSearchQueryKey.value
+    if (searchDebounceTimer !== undefined && nextNonSearchQueryKey === lastNonSearchQueryKey) {
+      return
+    }
+
+    lastNonSearchQueryKey = nextNonSearchQueryKey
+
+    if (activeView.value === 'kanban') {
+      void fetchAllMatchingTickets(currentQuery.value)
+    } else {
+      void fetchTickets(currentQuery.value)
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (searchDebounceTimer !== undefined) {
+    clearTimeout(searchDebounceTimer)
+  }
 })
 </script>
 
@@ -87,7 +209,9 @@ onMounted(() => {
   <main class="min-h-screen bg-white px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pt-8">
     <div class="mx-auto max-w-7xl space-y-8">
       <!-- Page Header -->
-      <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header
+        class="sticky top-0 z-20 flex flex-col gap-4 bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+      >
         <div class="space-y-1">
           <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Tickets</h1>
 
@@ -95,61 +219,58 @@ onMounted(() => {
             Manage and track your support requests.
 
             <span class="font-medium text-slate-700">
-              {{ totalNoOfTickets }}
-              {{ totalNoOfTickets === 1 ? 'ticket' : 'tickets' }} in total
+              {{ allTicketsCount }}
+              {{ allTicketsCount === 1 ? 'ticket' : 'tickets' }} in total
             </span>
           </p>
         </div>
 
-        <CreateTicketModal :save-ticket="handleSaveTicket" />
-      </header>
-
-      <!-- View Toggle: Admin and Manager only -->
-      <div v-if="authStore.canManageTickets" class="flex items-center justify-end">
-        <div
-          class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
-          role="group"
-          aria-label="Choose ticket view"
-        >
-          <button
-            type="button"
-            @click="viewMode = 'kanban'"
-            :aria-pressed="activeView === 'kanban'"
-            :class="
-              activeView === 'kanban'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            "
-            class="rounded-md px-4 py-2 text-sm font-medium transition"
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <!-- View Toggle: Admin and Manager only -->
+          <div
+            v-if="authStore.canManageTickets"
+            class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+            role="group"
+            aria-label="Choose ticket view"
           >
-            Kanban
-          </button>
+            <button
+              type="button"
+              @click="setViewMode('kanban')"
+              :aria-pressed="activeView === 'kanban'"
+              :class="
+                activeView === 'kanban'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              "
+              class="rounded-md px-4 py-2 text-sm font-medium transition"
+            >
+              Kanban
+            </button>
 
-          <button
-            type="button"
-            @click="viewMode = 'table'"
-            :aria-pressed="activeView === 'table'"
-            :class="
-              activeView === 'table'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            "
-            class="rounded-md px-4 py-2 text-sm font-medium transition"
-          >
-            Table
-          </button>
+            <button
+              type="button"
+              @click="setViewMode('table')"
+              :aria-pressed="activeView === 'table'"
+              :class="
+                activeView === 'table'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              "
+              class="rounded-md px-4 py-2 text-sm font-medium transition"
+            >
+              Table
+            </button>
+          </div>
+
+          <CreateTicketModal :save-ticket="handleSaveTicket" />
         </div>
-      </div>
+      </header>
 
       <!-- Search and Filters -->
       <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <TicketFilters
-          :filtered-count="
-            activeView === 'kanban'
-              ? searchedAndPriorityFilteredTickets.length
-              : tableFilteredTickets.length
-          "
-          :total-count="totalNoOfTickets"
+          :filtered-count="totalCount"
+          :total-count="allTicketsCount"
           :show-status-filter="activeView === 'table'"
           @filter-change="handleFilterChange"
         />
@@ -162,7 +283,7 @@ onMounted(() => {
       <!-- Actual Kanban Board -->
       <TicketKanbanBoard
         v-else-if="activeView === 'kanban'"
-        :tickets="searchedAndPriorityFilteredTickets"
+        :tickets="tickets"
         :update-ticket-status="updateTicketStatus"
       />
 
@@ -175,12 +296,68 @@ onMounted(() => {
       />
 
       <!-- Table View -->
-      <TicketTable
-        v-else
-        :tickets="tableFilteredTickets"
-        title="All Tickets"
-        description="Manage and track your support requests."
-      />
+      <div v-else class="space-y-4">
+        <TicketTable
+          :tickets="tickets"
+          title="All Tickets"
+          description="Manage and track your support requests."
+          show-bulk-actions
+          :is-deleting-selected="isDeletingTicket"
+          :can-delete-ticket="canDeleteTicket"
+          @bulk-delete="softDeleteTickets"
+        />
+
+        <div
+          class="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div
+            class="flex flex-col gap-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:gap-5"
+          >
+            <p>Showing {{ displayedStart }}–{{ displayedEnd }} of {{ totalCount }} tickets</p>
+
+            <label class="flex items-center gap-2">
+              <span>Per page</span>
+              <NativeSelect
+                :model-value="String(pageSize)"
+                class="w-20"
+                aria-label="Tickets per page"
+                @change="handlePageSizeChange"
+              >
+                <NativeSelectOption value="10">10</NativeSelectOption>
+                <NativeSelectOption value="20">20</NativeSelectOption>
+                <NativeSelectOption value="50">50</NativeSelectOption>
+              </NativeSelect>
+            </label>
+          </div>
+
+          <Pagination
+            :page="currentPage"
+            :items-per-page="pageSize"
+            :total="totalCount"
+            :sibling-count="1"
+            show-edges
+            aria-label="Ticket pages"
+            class="mx-0 w-auto justify-center sm:justify-end"
+            @update:page="goToPage"
+          >
+            <PaginationContent v-slot="{ items }">
+              <PaginationPrevious />
+              <template v-for="(item, index) in items" :key="index">
+                <PaginationItem
+                  v-if="item.type === 'page'"
+                  :value="item.value"
+                  :is-active="item.value === currentPage"
+                  :aria-label="`Page ${item.value}`"
+                >
+                  {{ item.value }}
+                </PaginationItem>
+                <PaginationEllipsis v-else :index="index" />
+              </template>
+              <PaginationNext />
+            </PaginationContent>
+          </Pagination>
+        </div>
+      </div>
     </div>
   </main>
 </template>

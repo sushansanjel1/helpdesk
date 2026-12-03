@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { Paperclip } from 'lucide-vue-next'
 import { Button } from '@/components/ui'
 import { useTicketCommentsController } from '@/composable/useTicketCommentsController'
+import type { CommentAttachment } from '@/types/comment'
 import CommentAttachmentDialog from './CommentAttachmentDialog.vue'
 import CommentDeleteDialog from './CommentDeleteDialog.vue'
 import CommentEditor from './CommentEditor.vue'
 import TicketCommentThread from './TicketCommentThread.vue'
+import AttachmentDeleteDialog from '@/components/tickets/AttachmentDeleteDialog.vue'
 
 const props = defineProps<{
   ticketId: number
 }>()
+
+const pendingAttachmentDelete = ref<CommentAttachment | null>(null)
+const isAttachmentDeleteDialogOpen = ref(false)
 
 const {
   attachmentsByCommentId,
@@ -39,6 +44,7 @@ const {
   isAttachmentDialogOpen,
   attachmentDialogTitle,
   attachmentDialogMaxFiles,
+  attachmentDialogExistingImageUrls,
   currentUserId,
   canSaveEdit,
   canSubmitReply,
@@ -54,12 +60,30 @@ const {
   cancelEditing,
   toggleReply,
   cancelReply,
-  submitReply, 
+  submitReply,
   saveEditedComment,
   requestDelete,
   confirmDelete,
   submitComment,
 } = useTicketCommentsController(toRef(props, 'ticketId'))
+
+const requestAttachmentDelete = (attachment: CommentAttachment) => {
+  if (isDeletingAttachmentId.value !== null) return
+
+  pendingAttachmentDelete.value = attachment
+  isAttachmentDeleteDialogOpen.value = true
+}
+
+const confirmAttachmentDelete = async () => {
+  const attachment = pendingAttachmentDelete.value
+  if (!attachment || isDeletingAttachmentId.value !== null) return
+
+  const removed = await removeAttachment(attachment)
+  if (!removed) return
+
+  isAttachmentDeleteDialogOpen.value = false
+  pendingAttachmentDelete.value = null
+}
 
 const threadState = computed(() => ({
   currentUserId: currentUserId.value,
@@ -132,10 +156,8 @@ const threadState = computed(() => ({
           @toggle-reply="toggleReply(comment)"
           @save-edit="saveEditedComment"
           @cancel-edit="cancelEditing"
-          @add-edit-attachments="
-            openAttachmentDialog({ type: 'edit', commentId: $event })
-          "
-          @remove-attachment="removeAttachment"
+          @add-edit-attachments="openAttachmentDialog({ type: 'edit', commentId: $event })"
+          @remove-attachment="requestAttachmentDelete"
           @cancel-reply="cancelReply"
           @submit-reply="submitReply"
           @add-reply-attachments="openAttachmentDialog({ type: 'reply' })"
@@ -172,6 +194,7 @@ const threadState = computed(() => ({
       v-model:files="attachmentDialogFiles"
       :title="attachmentDialogTitle"
       :max-files="attachmentDialogMaxFiles"
+      :existing-image-urls="attachmentDialogExistingImageUrls"
       :disabled="isCommentSubmissionProcessing || isSubmitting"
       @cancel="cancelAttachmentDialog"
       @confirm="saveAttachmentDialog"
@@ -183,6 +206,15 @@ const threadState = computed(() => ({
       :deleting-comment-id="isDeletingCommentId"
       @confirm="confirmDelete"
       @dismiss="commentPendingDelete = null"
+    />
+
+    <AttachmentDeleteDialog
+      v-model:open="isAttachmentDeleteDialogOpen"
+      :file-name="pendingAttachmentDelete?.fileName ?? null"
+      context-description="this comment or reply"
+      :is-deleting="isDeletingAttachmentId !== null"
+      @confirm="confirmAttachmentDelete"
+      @dismiss="pendingAttachmentDelete = null"
     />
   </section>
 </template>

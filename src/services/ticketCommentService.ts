@@ -21,8 +21,7 @@ const mapComment = (comment: CommentRow, author?: CommentAuthorRow): TicketComme
   authorAvatarUrl: author?.avatar_url ?? null,
 })
 
-const commentColumns =
-  'id, ticket_id, user_id, content, parent_comment_id, created_at, updated_at'
+const commentColumns = 'id, ticket_id, user_id, content, parent_comment_id, created_at, updated_at'
 
 export const ticketCommentService = {
   // Fetch comments for a ticket in chronological order
@@ -56,9 +55,10 @@ export const ticketCommentService = {
 
   // Add a comment to a ticket
   async create(comment: CreateCommentInput): Promise<TicketComment> {
-    const content = sanitizeRichText(comment.content).trim()
+    const sanitizedContent = sanitizeRichText(comment.content).trim()
+    const content = hasMeaningfulText(sanitizedContent) ? sanitizedContent : ''
 
-    if (!hasMeaningfulText(content)) {
+    if (!hasMeaningfulText(content) && !comment.allowEmptyContent) {
       throw new Error('Comment cannot be empty.')
     }
 

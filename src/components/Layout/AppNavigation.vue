@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Ticket, Users, Menu, X, Headset } from 'lucide-vue-next'
+import { LayoutDashboard, Ticket, Users, Menu, X, Headset, Trash2 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import {
   DropdownMenu,
@@ -84,14 +84,17 @@ const handleLogout = async () => {
           class="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"
         >
           <!-- Expanded sidebar: Headset always stays visible -->
-          <Headset v-if="!props.isCollapsed" :size="23" />
+          <RouterLink v-if="!props.isCollapsed" to="/dashboard" aria-label="Go to dashboard">
+            <Headset :size="23" />
+          </RouterLink>
 
           <!-- Collapsed sidebar: Headset disappears on hover -->
-          <Headset
+          <div
             v-else
-            :size="23"
             class="transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0"
-          />
+          >
+            <Headset :size="23" />
+          </div>
 
           <!-- Expand button: visible only when hovering over collapsed logo -->
           <button
@@ -106,10 +109,10 @@ const handleLogout = async () => {
         </div>
 
         <!-- Brand information -->
-        <div v-if="!props.isCollapsed">
+        <RouterLink v-if="!props.isCollapsed" to="/dashboard" aria-label="Go to dashboard">
           <p class="text-lg font-bold tracking-tight text-slate-900">HelpDesk</p>
           <p class="text-xs text-slate-500">Support workspace</p>
-        </div>
+        </RouterLink>
       </div>
 
       <!-- Collapse button: visible when expanded -->
@@ -175,6 +178,24 @@ const handleLogout = async () => {
         <Ticket :size="19" />
         <Transition name="sidebar-label">
           <span v-if="!props.isCollapsed">Tickets</span>
+        </Transition>
+      </RouterLink>
+
+      <RouterLink
+        v-if="authStore.isManager"
+        to="/trash"
+        :title="props.isCollapsed ? 'Trash' : undefined"
+        class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors"
+        active-class="bg-blue-50 text-blue-700"
+        :class="[
+          props.isCollapsed ? 'justify-center px-0' : 'gap-3 px-3',
+          $route.path !== '/trash' ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : '',
+        ]"
+        @click="isMobileMenuOpen = false"
+      >
+        <Trash2 :size="19" />
+        <Transition name="sidebar-label">
+          <span v-if="!props.isCollapsed">Trash</span>
         </Transition>
       </RouterLink>
 

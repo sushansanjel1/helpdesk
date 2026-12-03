@@ -2,20 +2,31 @@
 import type { Ticket, TicketStatusAction } from '@/types/ticket'
 import type { CSRProfile } from '@/types/auth'
 import { TICKET_PRIORITIES } from '@/constants/ticket'
-import { Badge, Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui'
+import {
+  Badge,
+  Button,
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectItem,
+  SelectValue,
+} from '@/components/ui'
 import { computed } from 'vue'
 import RelativeTime from '@/components/lib/RelativeTime.vue'
 import { getPriorityStyles } from '@/utils/priorityStyles'
+import { Trash2 } from 'lucide-vue-next'
 
 const props = defineProps<{
   ticket: Ticket
   csrs: CSRProfile[]
   isManager: boolean
   isAdmin: boolean
+  isCustomer: boolean
   currentUserId: string | null
   canManageTickets: boolean
   isFetchingCsrs: boolean
   isAssigning: boolean
+  isDeletingTicket: boolean
   isUpdating: boolean
   isUpdatingPriority: boolean
   availableActions: TicketStatusAction[]
@@ -27,6 +38,7 @@ const emit = defineEmits<{
   'status-change': [status: Ticket['status']]
   assign: [assigneeId: string | null]
   'priority-change': [priority: Ticket['priority']]
+  delete: []
 }>()
 
 const selectedCsrId = defineModel<string>('selectedCsrId', {
@@ -82,6 +94,14 @@ const canEditPriority = computed(
     (props.isAdmin &&
       props.currentUserId !== null &&
       props.ticket.assigneeId === props.currentUserId),
+)
+
+const canDeleteTicket = computed(
+  () =>
+    props.isManager ||
+    (props.currentUserId !== null &&
+      ((props.isAdmin && props.ticket.assigneeId === props.currentUserId) ||
+        (props.isCustomer && props.ticket.userId === props.currentUserId))),
 )
 
 // Handle manager assignment and unassignment
@@ -268,5 +288,18 @@ function handleAssignmentSelection(value: unknown) {
         </p>
       </div>
     </section>
+
+    <div v-if="canDeleteTicket" class="border-t border-slate-100 pt-4">
+      <Button
+        type="button"
+        variant="destructive"
+        class="w-full"
+        :disabled="isDeletingTicket"
+        @click="emit('delete')"
+      >
+        <Trash2 aria-hidden="true" />
+        Move to Trash
+      </Button>
+    </div>
   </aside>
 </template>

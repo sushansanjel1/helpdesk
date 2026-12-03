@@ -1,27 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'vue-sonner'
 import ProfileHeader from '@/components/account/ProfileHeader.vue'
 import ProfileInformation from '@/components/account/ProfileInformation.vue'
 
 const authStore = useAuthStore()
-const isEditing = ref(false)
 
 //Handle Profile Updates
 const handleProfileUpdate = async (data: { fullName: string }) => {
   try {
     await authStore.updateProfile(data.fullName)
 
-    isEditing.value = false
     toast.success('Profile updated successfully.')
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to update your profile.'
     toast.error(message)
   }
-}
-const handleCancel = () => {
-  isEditing.value = false
 }
 </script>
 
@@ -36,15 +30,13 @@ const handleCancel = () => {
     </div>
 
     <!-- Profile header -->
-    <ProfileHeader @edit-profile="isEditing = true" />
+    <ProfileHeader />
 
     <!-- Personal information -->
     <ProfileInformation
       :profile="authStore.profile"
-      :is-editing="isEditing"
       :is-saving="authStore.isUpdatingProfile"
       @save="handleProfileUpdate"
-      @cancel="handleCancel"
     />
 
     <!-- Account Security -->
