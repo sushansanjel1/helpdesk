@@ -48,8 +48,17 @@ const descriptionEditor = ref<{
 
 const { csrs, isFetchingCsrs, fetchCsrs } = useCsrs()
 
-//Get ticket ID from the URL
-const ticketId = computed(() => Number(route.params.id))
+//Parse the formatted ticket reference from the URL into its database ID.
+const ticketId = computed(() => {
+  const ticketCode = route.params.ticketCode
+  if (typeof ticketCode !== 'string') return Number.NaN
+
+  const match = /^HD-(\d+)$/.exec(ticketCode)
+  if (!match) return Number.NaN
+
+  const id = Number(match[1])
+  return Number.isSafeInteger(id) && id > 0 ? id : Number.NaN
+})
 
 //Find the corresponding ticket
 const ticket = computed(() => tickets.value.find((item) => item.id === ticketId.value))

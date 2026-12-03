@@ -3,6 +3,7 @@ import type { Ticket } from '@/types/ticket'
 import { RouterLink } from 'vue-router'
 import { Badge } from '../ui'
 import RelativeTime from '@/components/lib/RelativeTime.vue'
+import { formatTicketNumber } from '@/utils/formatTicketNumber'
 import { getPriorityStyles } from '@/utils/priorityStyles'
 
 defineProps<{
@@ -13,7 +14,7 @@ defineProps<{
 
 <template>
   <RouterLink
-    :to="{ name: 'ticket-details', params: { id: ticket.id } }"
+    :to="{ name: 'ticket-details', params: { ticketCode: formatTicketNumber(ticket.id) } }"
     class="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-blue-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
   >
     <!-- Ticket ID and priority -->
