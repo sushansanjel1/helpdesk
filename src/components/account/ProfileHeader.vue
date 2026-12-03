@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { Pencil, Camera } from 'lucide-vue-next'
+import { Camera } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
-import { Button } from '../ui'
 import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 
 const authStore = useAuthStore()
-
-const emit = defineEmits<{
-  (event: 'edit-profile'): void
-}>()
 
 const userName = computed(() => authStore.profile?.fullName || 'User')
 const existingAvatarImageUrls = computed(() => {
@@ -92,12 +87,6 @@ const cancelAvatarUpload = () => {
           </p>
         </div>
       </div>
-
-      <!-- Edit profile button -->
-      <Button class="gap-2" @click="emit('edit-profile')">
-        <Pencil :size="16" />
-        Edit Profile
-      </Button>
     </div>
 
     <ImageUploadDialog

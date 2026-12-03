@@ -84,14 +84,17 @@ const handleLogout = async () => {
           class="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"
         >
           <!-- Expanded sidebar: Headset always stays visible -->
-          <Headset v-if="!props.isCollapsed" :size="23" />
+          <RouterLink v-if="!props.isCollapsed" to="/dashboard" aria-label="Go to dashboard">
+            <Headset :size="23" />
+          </RouterLink>
 
           <!-- Collapsed sidebar: Headset disappears on hover -->
-          <Headset
+          <div
             v-else
-            :size="23"
             class="transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0"
-          />
+          >
+            <Headset :size="23" />
+          </div>
 
           <!-- Expand button: visible only when hovering over collapsed logo -->
           <button
@@ -106,10 +109,10 @@ const handleLogout = async () => {
         </div>
 
         <!-- Brand information -->
-        <div v-if="!props.isCollapsed">
+        <RouterLink v-if="!props.isCollapsed" to="/dashboard" aria-label="Go to dashboard">
           <p class="text-lg font-bold tracking-tight text-slate-900">HelpDesk</p>
           <p class="text-xs text-slate-500">Support workspace</p>
-        </div>
+        </RouterLink>
       </div>
 
       <!-- Collapse button: visible when expanded -->

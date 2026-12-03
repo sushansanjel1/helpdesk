@@ -298,6 +298,50 @@ export const useTickets = () => {
     }
   }
 
+  const softDeleteTickets = async (ticketIds: number[]): Promise<void> => {
+    const uniqueTicketIds = [...new Set(ticketIds)]
+    if (uniqueTicketIds.length === 0) return
+
+    if (isDeletingTicket.value) {
+      toast.error('A ticket deletion is already in progress.')
+      return
+    }
+
+    isDeletingTicket.value = true
+
+    try {
+      const results = await Promise.all(
+        uniqueTicketIds.map(async (ticketId) => {
+          try {
+            await ticketService.softDelete(ticketId)
+            return { ticketId, error: null }
+          } catch (err: unknown) {
+            return { ticketId, error: getErrorMessage(err) }
+          }
+        }),
+      )
+
+      const deletedTicketIds = results
+        .filter((result) => result.error === null)
+        .map((result) => result.ticketId)
+      const failures = results
+        .filter((result) => result.error !== null)
+        .map((result) => `#${result.ticketId}: ${result.error}`)
+
+      if (deletedTicketIds.length > 0) {
+        const count = deletedTicketIds.length
+        toast.success(`${count} ${count === 1 ? 'ticket' : 'tickets'} moved to Trash.`)
+        await refreshCurrentQuery()
+      }
+
+      if (failures.length > 0) {
+        toast.error(`Could not move selected tickets to Trash: ${failures.join('; ')}`)
+      }
+    } finally {
+      isDeletingTicket.value = false
+    }
+  }
+
   const restoreTicket = async (ticketId: number): Promise<boolean> => {
     if (isRestoringTicket.value) return false
 
@@ -524,6 +568,7 @@ export const useTickets = () => {
     isUpdatingPriority,
     updateTicketPriority,
     softDeleteTicket,
+    softDeleteTickets,
     isDeletingTicket,
     restoreTicket,
     isRestoringTicket,

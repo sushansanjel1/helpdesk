@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import type { ErrorObject } from '@vuelidate/core'
-import { computed, ref } from 'vue'
+import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 import {
   Button,
+  Field,
+  FieldGroup,
+  FieldLabel,
   Input,
   Select,
+  SelectContent,
+  SelectItem,
   SelectTrigger,
   SelectValue,
-  SelectItem,
-  SelectContent,
-  Field,
-  FieldLabel,
-  FieldGroup,
 } from '@/components/ui'
-import { LoaderCircle } from 'lucide-vue-next'
-import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
-import UIImagePreview from '../lib/UIImagePreview.vue'
-import TiptapRichTextEditor from './TiptapRichTextEditor.vue'
 import {
   MAX_TICKET_IMAGE_ATTACHMENTS,
   TICKET_CATEGORIES,
@@ -24,6 +19,11 @@ import {
   TICKET_TYPES,
 } from '@/constants/ticket'
 import { getPriorityStyles } from '@/utils/priorityStyles'
+import type { ErrorObject } from '@vuelidate/core'
+import { LoaderCircle } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import UIImagePreview from '../lib/UIImagePreview.vue'
+import TiptapRichTextEditor from './TiptapRichTextEditor.vue'
 
 type ValidationField = {
   $error: boolean

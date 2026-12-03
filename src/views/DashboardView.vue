@@ -7,6 +7,7 @@ import TicketStatusChart from '@/components/dashboard/TicketStatusChart.vue'
 import TicketCreationChart from '@/components/dashboard/TicketCreationChart.vue'
 import { useTickets } from '@/composable/ticket/useTickets'
 import { useAuthStore } from '@/stores/auth'
+import DashboardHeading from '@/components/dashboard/DashboardHeading.vue'
 
 const { tickets, fetchTickets, isFetching } = useTickets()
 const authStore = useAuthStore()
@@ -110,6 +111,7 @@ onMounted(() => {
 <template>
   <div class="min-h-screen px-4 pb-8 pt-5 sm:px-6 lg:px-8 lg:pt-8">
     <div class="mx-auto max-w-7xl space-y-8">
+      <DashboardHeading class="sticky top-0 z-20" />
       <SupportOverview />
 
       <!-- Dashboard charts -->

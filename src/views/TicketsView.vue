@@ -31,7 +31,9 @@ const {
   fetchTickets,
   fetchAllMatchingTickets,
   updateTicketStatus,
+  softDeleteTickets,
   isFetching,
+  isDeletingTicket,
   currentPage,
   pageSize,
   totalPages,
@@ -49,6 +51,18 @@ const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table
 const activeView = computed<ViewMode>(() => {
   return authStore.canManageTickets ? viewMode.value : 'table'
 })
+
+const canDeleteTicket = (ticket: Ticket) => {
+  const currentUserId = authStore.profile?.id
+
+  if (authStore.isManager) return true
+  if (currentUserId == null) return false
+
+  return (
+    (authStore.isAdmin && ticket.assigneeId === currentUserId) ||
+    (authStore.isCustomer && ticket.userId === currentUserId)
+  )
+}
 
 const setViewMode = (mode: ViewMode) => {
   if (!authStore.canManageTickets || mode === viewMode.value) return
@@ -195,7 +209,9 @@ onBeforeUnmount(() => {
   <main class="min-h-screen bg-white px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pt-8">
     <div class="mx-auto max-w-7xl space-y-8">
       <!-- Page Header -->
-      <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header
+        class="sticky top-0 z-20 flex flex-col gap-4 bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+      >
         <div class="space-y-1">
           <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Tickets</h1>
 
@@ -209,45 +225,46 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <CreateTicketModal :save-ticket="handleSaveTicket" />
-      </header>
-
-      <!-- View Toggle: Admin and Manager only -->
-      <div v-if="authStore.canManageTickets" class="flex items-center justify-end">
-        <div
-          class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
-          role="group"
-          aria-label="Choose ticket view"
-        >
-          <button
-            type="button"
-            @click="setViewMode('kanban')"
-            :aria-pressed="activeView === 'kanban'"
-            :class="
-              activeView === 'kanban'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            "
-            class="rounded-md px-4 py-2 text-sm font-medium transition"
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <!-- View Toggle: Admin and Manager only -->
+          <div
+            v-if="authStore.canManageTickets"
+            class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+            role="group"
+            aria-label="Choose ticket view"
           >
-            Kanban
-          </button>
+            <button
+              type="button"
+              @click="setViewMode('kanban')"
+              :aria-pressed="activeView === 'kanban'"
+              :class="
+                activeView === 'kanban'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              "
+              class="rounded-md px-4 py-2 text-sm font-medium transition"
+            >
+              Kanban
+            </button>
 
-          <button
-            type="button"
-            @click="setViewMode('table')"
-            :aria-pressed="activeView === 'table'"
-            :class="
-              activeView === 'table'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
-            "
-            class="rounded-md px-4 py-2 text-sm font-medium transition"
-          >
-            Table
-          </button>
+            <button
+              type="button"
+              @click="setViewMode('table')"
+              :aria-pressed="activeView === 'table'"
+              :class="
+                activeView === 'table'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              "
+              class="rounded-md px-4 py-2 text-sm font-medium transition"
+            >
+              Table
+            </button>
+          </div>
+
+          <CreateTicketModal :save-ticket="handleSaveTicket" />
         </div>
-      </div>
+      </header>
 
       <!-- Search and Filters -->
       <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -284,6 +301,10 @@ onBeforeUnmount(() => {
           :tickets="tickets"
           title="All Tickets"
           description="Manage and track your support requests."
+          show-bulk-actions
+          :is-deleting-selected="isDeletingTicket"
+          :can-delete-ticket="canDeleteTicket"
+          @bulk-delete="softDeleteTickets"
         />
 
         <div
