@@ -1,8 +1,11 @@
+//Handles the ticket creation form: validation, form state, sumission, and reset.
+
 import { ref, computed } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import { required, helpers } from '@vuelidate/validators'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
 import { hasMeaningfulText } from '@/utils/textChecker'
+import { toast } from 'vue-sonner'
 
 export function useCreateTicket(
   saveTicket: (ticket: CreateTicketInput, images: File[]) => Promise<Ticket | null>,
@@ -95,8 +98,8 @@ export function useCreateTicket(
       resetForm()
 
       return true
-    } catch (error) {
-      console.error('Failed to create ticket:', error)
+    } catch {
+      toast.error('Failed to create ticket.')
       return false
     } finally {
       isSaving.value = false

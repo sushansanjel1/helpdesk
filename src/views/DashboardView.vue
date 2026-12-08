@@ -57,24 +57,7 @@ const recentTickets = computed(() => {
     return false
   })
 
-  const priorityOrder: Record<string, number> = {
-    urgent: 1,
-    high: 2,
-    medium: 3,
-    low: 4,
-  }
-
-  return visibleTickets
-    .sort((a, b) => {
-      const priorityDifference =
-        (priorityOrder[a.priority.toLowerCase()] ?? 5) -
-        (priorityOrder[b.priority.toLowerCase()] ?? 5)
-
-      if (priorityDifference !== 0) return priorityDifference
-
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    })
-    .slice(0, 5)
+  return visibleTickets.slice(0, 5)
 })
 
 const tableTitle = computed(() => {
@@ -93,18 +76,18 @@ const tableTitle = computed(() => {
 const tableDescription = computed(() => {
   switch (authStore.profile?.role) {
     case 'customer':
-      return 'Your latest 5 support requests, prioritized by urgency.'
+      return 'Your latest 5 support requests'
     case 'admin':
-      return 'Your latest 5 assigned tickets, prioritized by urgency.'
+      return 'Your latest 5 assigned tickets'
     case 'manager':
-      return 'The latest 5 tickets assigned across the support team.'
+      return 'The latest 5 tickets tickets '
     default:
       return 'Your latest support tickets.'
   }
 })
 
 onMounted(() => {
-  fetchTickets()
+  fetchTickets(undefined, { includeAllTicketsCount: false })
 })
 </script>
 
@@ -112,7 +95,7 @@ onMounted(() => {
   <div class="min-h-screen px-4 pb-8 pt-5 sm:px-6 lg:px-8 lg:pt-8">
     <div class="mx-auto max-w-7xl space-y-8">
       <DashboardHeading class="sticky top-0 z-20" />
-      <SupportOverview />
+      <SupportOverview :tickets="tickets" />
 
       <!-- Dashboard charts -->
       <div

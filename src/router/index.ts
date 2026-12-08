@@ -74,8 +74,8 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresManager && session) {
     const authStore = useAuthStore()
-    if (!authStore.profile) {
-      await authStore.fetchProfile()
+    if (authStore.profile?.id !== session.user.id) {
+      await authStore.fetchProfile(session.user.id)
     }
 
     if (!authStore.isManager) {

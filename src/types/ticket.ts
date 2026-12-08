@@ -41,14 +41,7 @@ export type TicketStatusAction = {
 
 export type CreateTicketInput = Omit<
   Ticket,
-  | 'id'
-  | 'createdAt'
-  | 'updatedAt'
-  | 'deletedAt'
-  | 'status'
-  | 'assignee'
-  | 'assigneeId'
-  | 'userId'
+  'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'status' | 'assignee' | 'assigneeId' | 'userId'
 >
 
 /**
@@ -74,3 +67,6 @@ export type PaginatedTickets = {
   pageSize: number
   totalPages: number
 }
+
+// View selection
+export type ViewMode = 'kanban' | 'table'

@@ -9,7 +9,6 @@ import { getPriorityStyles } from '@/utils/priorityStyles'
 defineProps<{
   ticket: Ticket
 }>()
-
 </script>
 
 <template>

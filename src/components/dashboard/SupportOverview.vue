@@ -1,27 +1,25 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { Ticket } from '@/types/ticket.ts'
 import StatCard from './StatCard.vue'
-import { computed, onMounted } from 'vue'
-import { useTickets } from '@/composable/ticket/useTickets.ts'
 
-const { tickets, fetchTickets } = useTickets()
+const props = defineProps<{
+  tickets: Ticket[]
+}>()
 
 const assignedTicketsValue = computed(
-  () => tickets.value.filter((ticket) => ticket.assignee !== null).length,
+  () => props.tickets.filter((ticket) => ticket.assignee !== null).length,
 )
 
 const inProgressTicketsValue = computed(
-  () => tickets.value.filter((ticket) => ticket.status === 'in-progress').length,
+  () => props.tickets.filter((ticket) => ticket.status === 'in-progress').length,
 )
 const urgentTicketsValue = computed(
-  () => tickets.value.filter((ticket) => ticket.priority.toLowerCase() === 'urgent').length,
+  () => props.tickets.filter((ticket) => ticket.priority.toLowerCase() === 'urgent').length,
 )
 const resolvedTicketsValue = computed(
-  () => tickets.value.filter((ticket) => ticket.status === 'resolved').length,
+  () => props.tickets.filter((ticket) => ticket.status === 'resolved').length,
 )
-
-onMounted(() => {
-  fetchTickets()
-})
 </script>
 
 <template>

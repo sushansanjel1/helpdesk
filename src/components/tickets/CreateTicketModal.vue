@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, nextTick, watch } from 'vue'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
-import { useCreateTicket } from '@/composable/ticket/useCreateTickets.ts'
+import { useCreateTicket } from '@/composable/ticket/useCreateTicketForm.ts'
 import {
   Button,
   Dialog,

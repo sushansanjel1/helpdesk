@@ -1,5 +1,6 @@
-import { supabase } from '@/lib/supabase'
 import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
+import { supabase } from '@/lib/supabase'
+import { getErrorMessage } from '@/utils/errorMessage'
 
 const BUCKET_NAME = 'ticket-attachments'
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
@@ -19,10 +20,6 @@ function validateFiles(files: File[]) {
       throw new Error(`${file.name} exceeds 5MB.`)
     }
   }
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'An unknown attachment upload error occurred.'
 }
 
 class AttachmentUploadError extends Error {
@@ -250,9 +247,7 @@ export const ticketAttachmentService = {
   },
 
   async download(attachment: TicketAttachment): Promise<Blob> {
-    const { data, error } = await supabase.storage
-      .from(BUCKET_NAME)
-      .download(attachment.file_path)
+    const { data, error } = await supabase.storage.from(BUCKET_NAME).download(attachment.file_path)
 
     if (error) {
       throw new Error(`Failed to download ${attachment.file_name}: ${error.message}`)

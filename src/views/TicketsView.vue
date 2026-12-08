@@ -17,7 +17,7 @@ import {
 } from '@/components/ui'
 import { useTickets } from '@/composable/ticket/useTickets'
 import { useAuthStore } from '@/stores/auth'
-import type { CreateTicketInput, Ticket, TicketQueryParams } from '@/types/ticket'
+import type { CreateTicketInput, Ticket, TicketQueryParams, ViewMode } from '@/types/ticket'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 // Stores and composables
@@ -40,9 +40,6 @@ const {
   totalCount,
   allTicketsCount,
 } = useTickets()
-
-// View selection
-type ViewMode = 'kanban' | 'table'
 
 const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 

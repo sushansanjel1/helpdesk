@@ -1,20 +1,19 @@
-import { supabase } from '@/lib/supabase'
-import type { CommentAttachment } from '@/types/comment'
-import type { CommentAttachmentRow } from '@/types/comment'
-import type { CommentAttachmentUploadResult } from '@/types/comment'
 import {
-  BUCKET_NAME,
-  MAX_FILE_SIZE_BYTES,
   ALLOWED_MIME_TYPES,
+  BUCKET_NAME,
   MAX_COMMENT_IMAGE_ATTACHMENTS,
+  MAX_FILE_SIZE_BYTES,
 } from '@/constants/attachment'
+import { supabase } from '@/lib/supabase'
+import type {
+  CommentAttachment,
+  CommentAttachmentRow,
+  CommentAttachmentUploadResult,
+} from '@/types/comment'
+import { getErrorMessage } from '@/utils/errorMessage'
 
 const attachmentColumns =
   'id, ticket_id, comment_id, file_name, file_path, file_size, mime_type, uploaded_by, created_at'
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'An unknown attachment error occurred.'
-}
 
 function validateFiles(files: File[]) {
   if (files.length > MAX_COMMENT_IMAGE_ATTACHMENTS) {

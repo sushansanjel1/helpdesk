@@ -240,7 +240,7 @@ function getStatusVariant(status: Ticket['status']) {
           <TableRow
             v-for="ticket in tickets"
             :key="ticket.id"
-            class="cursor-pointer border-0 bg-white transition-colors hover:bg-slate-50"
+            class="border-0 bg-white transition-colors hover:bg-slate-50"
           >
             <TableCell
               v-if="showBulkActions"

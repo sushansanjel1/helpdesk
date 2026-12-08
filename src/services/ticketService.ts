@@ -29,17 +29,21 @@ const ticketColumns =
 
 export const ticketService = {
   // Fetch tickets visible to the current user
-  async getAll(params: TicketQueryParams): Promise<PaginatedTickets> {
+  async getAll(
+    params: TicketQueryParams,
+    options: { includeAllTicketsCount?: boolean } = {},
+  ): Promise<PaginatedTickets> {
     const { searchQuery, selectedStatus, selectedPriority, page, pageSize, sortOrder } = params
 
     const from = (page - 1) * pageSize
     const to = from + pageSize - 1
 
+    const shouldFetchAllTicketsCount = options.includeAllTicketsCount !== false
+
     // Fetch the total number of accessible tickets, ignoring filters.
-    const totalCountQuery = supabase
-      .from('tickets')
-      .select('id', { count: 'exact', head: true })
-      .is('deleted_at', null)
+    const totalCountQuery = shouldFetchAllTicketsCount
+      ? supabase.from('tickets').select('id', { count: 'exact', head: true }).is('deleted_at', null)
+      : null
 
     // Build the filtered and paginated ticket query.
     let query = supabase
@@ -67,18 +71,21 @@ export const ticketService = {
 
     query = query.order('created_at', { ascending: sortOrder === 'oldest' }).range(from, to)
 
-    const [ticketsResult, totalResult] = await Promise.all([query, totalCountQuery])
+    const [ticketsResult, totalResult] = await Promise.all([
+      query,
+      totalCountQuery ?? Promise.resolve(null),
+    ])
 
     if (ticketsResult.error) {
       throw new Error(`Failed to fetch tickets: ${ticketsResult.error.message}`)
     }
 
-    if (totalResult.error) {
+    if (totalResult?.error) {
       throw new Error(`Failed to count tickets: ${totalResult.error.message}`)
     }
 
     const totalCount = ticketsResult.count ?? 0
-    const allTicketsCount = totalResult.count ?? 0
+    const allTicketsCount = totalResult ? (totalResult.count ?? 0) : totalCount
 
     return {
       tickets: (ticketsResult.data ?? []).map(mapTicket),
@@ -333,3 +340,4 @@ export const ticketService = {
     return mapTicket(data)
   },
 }
+

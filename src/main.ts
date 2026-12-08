@@ -22,10 +22,12 @@ supabase.auth.onAuthStateChange((event, session) => {
     authStore.clearProfile()
     return
   }
+  authStore.setAuthenticatedUser(session.user.id)
+
   if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
     //Run after the auth callback finishes
     setTimeout(() => {
-      void authStore.fetchProfile()
+      void authStore.fetchProfile(session.user.id, { refresh: event === 'USER_UPDATED' })
     }, 0)
   }
 })
