@@ -5,11 +5,11 @@ import TicketTable from '@/components/tickets/TicketTable.vue'
 import TicketTableSkeleton from '@/components/skeleton/TicketTableSkeleton.vue'
 import TicketStatusChart from '@/components/dashboard/TicketStatusChart.vue'
 import TicketCreationChart from '@/components/dashboard/TicketCreationChart.vue'
-import { useTickets } from '@/composable/ticket/useTickets'
 import { useAuthStore } from '@/stores/auth'
 import DashboardHeading from '@/components/dashboard/DashboardHeading.vue'
+import { useTicketQueries } from '@/composable'
 
-const { tickets, fetchTickets, isFetching } = useTickets()
+const { tickets, fetchTickets, isFetching } = useTicketQueries()
 const authStore = useAuthStore()
 
 //Tickets displayed in the charts

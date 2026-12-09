@@ -1,45 +1,49 @@
 <script lang="ts" setup>
-import { useRoute, useRouter } from 'vue-router'
-import { computed, onMounted, ref, watch } from 'vue'
-import { toast } from 'vue-sonner'
-import { useTickets } from '@/composable/ticket/useTickets'
+import TicketComments from '@/components/tickets/comments/TicketComments.vue'
+import TicketDeleteDialog from '@/components/tickets/details/TicketDeleteDialog.vue'
+import TicketDescription from '@/components/tickets/details/TicketDescription.vue'
+import TicketDetailsSidebar from '@/components/tickets/details/TicketDetailsSidebar.vue'
+import TicketHeader from '@/components/tickets/details/TicketHeader.vue'
+import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vue'
+import {
+  useTicketAssignment,
+  useTicketMutations,
+  useTicketQueries,
+  useTicketReporter,
+  useTicketSoftDelete,
+} from '@/composable'
+import { useCsrs } from '@/composable/profile'
+
+import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
+import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
 import { useAuthStore } from '@/stores/auth'
 import type { Ticket } from '@/types/ticket'
-import { useCsrs } from '@/composable/profile'
 import { getAvailableStatusActions } from '@/utils/ticketStatus'
-import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
-import TicketHeader from '@/components/tickets/details/TicketHeader.vue'
-import TicketDescription from '@/components/tickets/details/TicketDescription.vue'
-import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vue'
-import TicketDetailsSidebar from '@/components/tickets/details/TicketDetailsSidebar.vue'
-import TicketDeleteDialog from '@/components/tickets/details/TicketDeleteDialog.vue'
-import TicketComments from '@/components/tickets/comments/TicketComments.vue'
-import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+
+const { assignTicket, isAssigning } = useTicketAssignment()
+
+const { tickets, isFetching, fetchError, fetchTickets, refreshCurrentQuery } = useTicketQueries()
 const {
-  tickets,
-  isFetching,
   isUpdating,
+  isUpdatingDescription,
+  isUpdatingPriority,
   isUpdatingSubject,
   updateTicketStatus,
-  updateTicketSubject,
-  fetchError,
-  fetchTickets,
-  assignTicket,
-  isAssigning,
-  isUpdatingDescription,
   updateTicketDescription,
-  isUpdatingPriority,
   updateTicketPriority,
-  reporterName,
-  isFetchingReporterName,
-  fetchReporterName,
-  softDeleteTicket,
-  isDeletingTicket,
-} = useTickets()
+  updateTicketSubject,
+} = useTicketMutations()
+
+const { reporterName, isFetchingReporterName, fetchReporterName } = useTicketReporter()
+const { softDeleteTicket, isDeletingTicket } = useTicketSoftDelete()
+
 const isDeleteDialogOpen = ref(false)
 
 const descriptionEditor = ref<{
@@ -199,6 +203,7 @@ const handleAssignment = async (assigneeId: string | null) => {
   } else {
     // Restore the previous selection if the request fails
     selectedCsrId.value = currentTicket.assigneeId ?? ''
+    await refreshCurrentQuery()
   }
 }
 
@@ -212,19 +217,25 @@ const availableActions = computed(() => {
 const handleStatusChange = async (status: Ticket['status']) => {
   if (!ticket.value) return
 
-  await updateTicketStatus(ticket.value.id, status)
+  const updated = await updateTicketStatus(ticket.value.id, status)
+
+  if (updated) await refreshCurrentQuery()
 }
 
 const handlePriorityChange = async (priority: Ticket['priority']) => {
   if (!ticket.value) return
 
-  await updateTicketPriority(ticket.value.id, priority)
+  const updated = await updateTicketPriority(ticket.value.id, priority)
+
+  if (updated) await refreshCurrentQuery()
 }
 
 const handleSubjectSave = async (subject: string) => {
   if (!ticket.value) return
 
-  await updateTicketSubject(ticket.value.id, subject)
+  const updated = await updateTicketSubject(ticket.value.id, subject)
+
+  if (updated) await refreshCurrentQuery()
 }
 
 const handleDescriptionSave = async (description: string) => {
@@ -233,6 +244,7 @@ const handleDescriptionSave = async (description: string) => {
   const updatedTicket = await updateTicketDescription(ticket.value.id, description)
 
   if (updatedTicket) {
+    await refreshCurrentQuery()
     descriptionEditor.value?.closeEditor()
   }
 }

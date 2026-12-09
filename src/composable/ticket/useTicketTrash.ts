@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { getErrorMessage } from '@/utils/errorMessage'
 
-export const useTicketTrash = (refreshCurrentQuery: () => Promise<void>) => {
+export const useTicketTrash = () => {
   const deletedTickets = ref<Ticket[]>([])
   const isFetchingDeletedTickets = ref(false)
   const isRestoringTicket = ref(false)
@@ -100,7 +100,6 @@ export const useTicketTrash = (refreshCurrentQuery: () => Promise<void>) => {
 
       toast.success('Ticket restored successfully.')
 
-      await refreshCurrentQuery()
       await fetchDeletedTickets()
 
       return true

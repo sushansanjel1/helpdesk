@@ -1,17 +1,11 @@
-// Creates Tickets, Updates [status, subject, priority and description].
 import { ticketAttachmentService } from '@/services/ticketAttachmentService'
 import { ticketService } from '@/services/ticketService'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
 import { getErrorMessage } from '@/utils/errorMessage'
-import { ref, type Ref } from 'vue'
+import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 
-type UseTicketMutationsOptions = {
-  tickets: Ref<Ticket[]>
-  refreshCurrentQuery: () => Promise<void>
-}
-
-export const useTicketMutations = ({ tickets, refreshCurrentQuery }: UseTicketMutationsOptions) => {
+export const useTicketMutations = () => {
   const isCreating = ref(false)
   const isUpdating = ref(false)
   const isUpdatingSubject = ref(false)
@@ -27,10 +21,6 @@ export const useTicketMutations = ({ tickets, refreshCurrentQuery }: UseTicketMu
 
     try {
       const newTicket = await ticketService.create(ticket)
-
-      tickets.value.unshift(newTicket)
-
-      await refreshCurrentQuery()
 
       if (images.length > 0) {
         try {
@@ -64,14 +54,7 @@ export const useTicketMutations = ({ tickets, refreshCurrentQuery }: UseTicketMu
     try {
       const updatedTicket = await ticketService.updateStatus(id, status)
 
-      const ticketIndex = tickets.value.findIndex((ticket) => ticket.id === id)
-
-      if (ticketIndex !== -1) {
-        tickets.value[ticketIndex] = updatedTicket
-      }
-
       toast.success('Ticket status updated successfully!')
-      await refreshCurrentQuery()
 
       return updatedTicket
     } catch (err: unknown) {
@@ -89,14 +72,7 @@ export const useTicketMutations = ({ tickets, refreshCurrentQuery }: UseTicketMu
     try {
       const updatedTicket = await ticketService.updateSubject(id, subject)
 
-      const ticketIndex = tickets.value.findIndex((ticket) => ticket.id === id)
-
-      if (ticketIndex !== -1) {
-        tickets.value[ticketIndex] = updatedTicket
-      }
-
       toast.success('Ticket subject updated successfully!')
-      await refreshCurrentQuery()
 
       return updatedTicket
     } catch (err: unknown) {
@@ -117,14 +93,7 @@ export const useTicketMutations = ({ tickets, refreshCurrentQuery }: UseTicketMu
     try {
       const updatedTicket = await ticketService.updateDescription(id, description)
 
-      const ticketIndex = tickets.value.findIndex((ticket) => ticket.id === id)
-
-      if (ticketIndex !== -1) {
-        tickets.value[ticketIndex] = updatedTicket
-      }
-
       toast.success('Ticket description updated successfully!')
-      await refreshCurrentQuery()
 
       return updatedTicket
     } catch (err: unknown) {
@@ -145,14 +114,7 @@ export const useTicketMutations = ({ tickets, refreshCurrentQuery }: UseTicketMu
     try {
       const updatedTicket = await ticketService.updatePriority(id, priority)
 
-      const ticketIndex = tickets.value.findIndex((ticket) => ticket.id === id)
-
-      if (ticketIndex !== -1) {
-        tickets.value[ticketIndex] = updatedTicket
-      }
-
       toast.success('Ticket priority updated successfully!')
-      await refreshCurrentQuery()
 
       return updatedTicket
     } catch (err: unknown) {

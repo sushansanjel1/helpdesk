@@ -1,15 +1,11 @@
-//Soft delete tickets
+// Soft delete tickets
 
 import { ticketService } from '@/services/ticketService'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { getErrorMessage } from '@/utils/errorMessage'
 
-type UseTicketDeletionOptions = {
-  refreshCurrentQuery: () => Promise<void>
-}
-
-export const useTicketSoftDelete = ({ refreshCurrentQuery }: UseTicketDeletionOptions) => {
+export const useTicketSoftDelete = () => {
   const isDeletingTicket = ref(false)
 
   const softDeleteTicket = async (ticketId: number): Promise<boolean> => {
@@ -19,8 +15,9 @@ export const useTicketSoftDelete = ({ refreshCurrentQuery }: UseTicketDeletionOp
 
     try {
       await ticketService.softDelete(ticketId)
+
       toast.success('Ticket moved to trash.')
-      await refreshCurrentQuery()
+
       return true
     } catch (error: unknown) {
       toast.error(getErrorMessage(error))
@@ -30,14 +27,14 @@ export const useTicketSoftDelete = ({ refreshCurrentQuery }: UseTicketDeletionOp
     }
   }
 
-  const softDeleteTickets = async (ticketIds: number[]): Promise<void> => {
+  const softDeleteTickets = async (ticketIds: number[]): Promise<boolean> => {
     const uniqueTicketIds = [...new Set(ticketIds)]
 
-    if (uniqueTicketIds.length === 0) return
+    if (uniqueTicketIds.length === 0) return false
 
     if (isDeletingTicket.value) {
       toast.error('A ticket deletion is already in progress.')
-      return
+      return false
     }
 
     isDeletingTicket.value = true
@@ -69,13 +66,13 @@ export const useTicketSoftDelete = ({ refreshCurrentQuery }: UseTicketDeletionOp
         const count = deletedTicketIds.length
 
         toast.success(`${count} ${count === 1 ? 'ticket' : 'tickets'} moved to Trash.`)
-
-        await refreshCurrentQuery()
       }
 
       if (failures.length > 0) {
         toast.error(`Could not move selected tickets to Trash: ${failures.join('; ')}`)
       }
+
+      return deletedTicketIds.length > 0
     } finally {
       isDeletingTicket.value = false
     }

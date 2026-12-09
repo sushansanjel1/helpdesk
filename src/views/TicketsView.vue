@@ -15,7 +15,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui'
-import { useTickets } from '@/composable/ticket/useTickets'
+import { useTicketMutations, useTicketQueries, useTicketSoftDelete } from '@/composable'
 import { useAuthStore } from '@/stores/auth'
 import type { CreateTicketInput, Ticket, TicketQueryParams, ViewMode } from '@/types/ticket'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -25,21 +25,22 @@ const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+const { addTicket, updateTicketStatus } = useTicketMutations()
+
 const {
-  tickets,
-  addTicket,
+  refreshCurrentQuery,
   fetchTickets,
   fetchAllMatchingTickets,
-  updateTicketStatus,
-  softDeleteTickets,
   isFetching,
-  isDeletingTicket,
   currentPage,
   pageSize,
   totalPages,
   totalCount,
   allTicketsCount,
-} = useTickets()
+  tickets,
+} = useTicketQueries()
+
+const { isDeletingTicket, softDeleteTickets } = useTicketSoftDelete()
 
 const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 
@@ -61,6 +62,13 @@ const canDeleteTicket = (ticket: Ticket) => {
   )
 }
 
+const handleBulkDelete = async (ticketIds: number[]) => {
+  const deleted = await softDeleteTickets(ticketIds)
+
+  if (!deleted) return
+
+  await refreshCurrentQuery()
+}
 const setViewMode = (mode: ViewMode) => {
   if (!authStore.canManageTickets || mode === viewMode.value) return
 
@@ -301,7 +309,7 @@ onBeforeUnmount(() => {
           show-bulk-actions
           :is-deleting-selected="isDeletingTicket"
           :can-delete-ticket="canDeleteTicket"
-          @bulk-delete="softDeleteTickets"
+          @bulk-delete="handleBulkDelete"
         />
 
         <div
