@@ -38,6 +38,7 @@ const {
   totalCount,
   allTicketsCount,
   tickets,
+  cancelFetch,
 } = useTicketQueries()
 
 const { isDeletingTicket, softDeleteTickets } = useTicketSoftDelete()
@@ -207,6 +208,7 @@ onBeforeUnmount(() => {
   if (searchDebounceTimer !== undefined) {
     clearTimeout(searchDebounceTimer)
   }
+  cancelFetch()
 })
 </script>
 

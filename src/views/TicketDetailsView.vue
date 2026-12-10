@@ -192,10 +192,10 @@ const handleAttachmentDownload = async (attachment: TicketAttachment) => {
 }
 
 watch(
-  ticket,
-  (currentTicket) => {
-    if (currentTicket) {
-      fetchAttachments(currentTicket.id)
+  () => ticket.value?.id,
+  (ticketId) => {
+    if (ticketId !== undefined) {
+      fetchAttachments(ticketId)
     } else {
       attachments.value = []
     }

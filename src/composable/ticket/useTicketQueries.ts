@@ -17,6 +17,7 @@ export const useTicketQueries = () => {
   const fetchError = ref<string | null>(null)
 
   let latestFetchRequest = 0
+  let activeFetchController: AbortController | null = null
 
   let currentQuery: TicketQueryParams = {
     searchQuery: '',
@@ -33,8 +34,12 @@ export const useTicketQueries = () => {
     query: TicketQueryParams,
     requestId: number,
     includeAllTicketsCount: boolean,
+    signal: AbortSignal,
   ): Promise<PaginatedTickets | null> => {
-    const firstPage = await ticketService.getAll({ ...query, page: 1 }, { includeAllTicketsCount })
+    const firstPage = await ticketService.getAll(
+      { ...query, page: 1 },
+      { includeAllTicketsCount, signal },
+    )
     if (requestId !== latestFetchRequest) return null
 
     const allTickets = [...firstPage.tickets]
@@ -44,7 +49,7 @@ export const useTicketQueries = () => {
 
       const result = await ticketService.getAll(
         { ...query, page: nextPage },
-        { includeAllTicketsCount: false },
+        { includeAllTicketsCount: false, signal },
       )
       if (requestId !== latestFetchRequest) return null
 
@@ -64,9 +69,10 @@ export const useTicketQueries = () => {
   const fetchPaginatedTickets = async (
     query: TicketQueryParams,
     requestId: number,
+    signal: AbortSignal,
   ): Promise<{ result: PaginatedTickets; query: TicketQueryParams } | null> => {
     let effectiveQuery = { ...query }
-    let result = await ticketService.getAll(effectiveQuery)
+    let result = await ticketService.getAll(effectiveQuery, { signal })
     if (requestId !== latestFetchRequest) return null
 
     while (effectiveQuery.page > result.totalPages) {
@@ -79,11 +85,19 @@ export const useTicketQueries = () => {
       }
 
       effectiveQuery = { ...effectiveQuery, page: result.totalPages }
-      result = await ticketService.getAll(effectiveQuery)
+      result = await ticketService.getAll(effectiveQuery, { signal })
       if (requestId !== latestFetchRequest) return null
     }
 
     return { result, query: effectiveQuery }
+  }
+
+  const cancelFetch = () => {
+    activeFetchController?.abort()
+    activeFetchController = null
+
+    latestFetchRequest += 1
+    isFetching.value = false
   }
 
   const fetchQuery = async (
@@ -92,6 +106,13 @@ export const useTicketQueries = () => {
     preservePaginationState: boolean,
     includeAllTicketsCount = true,
   ): Promise<void> => {
+    // Cancel the previous fetch operation.
+    activeFetchController?.abort()
+
+    // Create a controller for the new fetch operation.
+    const controller = new AbortController()
+    activeFetchController = controller
+
     const requestId = ++latestFetchRequest
 
     isFetching.value = true
@@ -106,11 +127,12 @@ export const useTicketQueries = () => {
           query,
           requestId,
           includeAllTicketsCount,
+          controller.signal,
         )
         if (!allPagesResult) return
         result = allPagesResult
       } else {
-        const paginatedResult = await fetchPaginatedTickets(query, requestId)
+        const paginatedResult = await fetchPaginatedTickets(query, requestId, controller.signal)
         if (!paginatedResult) return
         result = paginatedResult.result
         currentQuery = paginatedResult.query
@@ -135,12 +157,17 @@ export const useTicketQueries = () => {
       }
     } catch (err: unknown) {
       if (requestId !== latestFetchRequest) return
+      if (controller.signal.aborted) return
       const message = getErrorMessage(err)
       fetchError.value = message
       toast.error(message)
     } finally {
       if (requestId === latestFetchRequest) {
         isFetching.value = false
+
+        if (activeFetchController === controller) {
+          activeFetchController = null
+        }
       }
     }
   }
@@ -220,5 +247,6 @@ export const useTicketQueries = () => {
     fetchTickets,
     fetchAllMatchingTickets,
     refreshCurrentQuery,
+    cancelFetch,
   }
 }

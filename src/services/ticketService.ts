@@ -32,9 +32,11 @@ export const ticketService = {
   // Fetch tickets visible to the current user
   async getAll(
     params: TicketQueryParams,
-    options: { includeAllTicketsCount?: boolean } = {},
+    options: { includeAllTicketsCount?: boolean; signal?: AbortSignal } = {},
   ): Promise<PaginatedTickets> {
     const { searchQuery, selectedStatus, selectedPriority, page, pageSize, sortOrder } = params
+
+    const { signal } = options
 
     const from = (page - 1) * pageSize
     const to = from + pageSize - 1
@@ -43,7 +45,11 @@ export const ticketService = {
 
     // Fetch the total number of accessible tickets, ignoring filters.
     const totalCountQuery = shouldFetchAllTicketsCount
-      ? supabase.from('tickets').select('id', { count: 'exact', head: true }).is('deleted_at', null)
+      ? supabase
+          .from('tickets')
+          .select('id', { count: 'exact', head: true })
+          .is('deleted_at', null)
+          .abortSignal(signal!)
       : null
 
     // Build the filtered and paginated ticket query.
@@ -51,6 +57,7 @@ export const ticketService = {
       .from('tickets')
       .select(ticketColumns, { count: 'exact' })
       .is('deleted_at', null)
+      .abortSignal(signal!)
 
     if (searchQuery.trim()) {
       const search = searchQuery.trim().replace(/[\\%_]/g, '\\$&')
