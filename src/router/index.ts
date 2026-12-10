@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { supabase } from '@/lib/supabase.ts'
 import { useAuthStore } from '@/stores/auth'
-import { formatTicketNumber } from '@/utils/formatTicketNumber'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -27,16 +26,7 @@ const router = createRouter({
           component: () => import('../views/TicketsView.vue'),
         },
         {
-          path: 'tickets/:id(\\d+)',
-          redirect: (to) => ({
-            name: 'ticket-details',
-            params: { ticketCode: formatTicketNumber(Number(to.params.id)) },
-            query: to.query,
-            hash: to.hash,
-          }),
-        },
-        {
-          path: 'tickets/:ticketCode',
+          path: 'tickets/:publicId',
           name: 'ticket-details',
           component: () => import('../views/TicketDetailsView.vue'),
         },

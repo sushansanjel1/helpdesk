@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { Button, Input, Label, Card, CardContent, CardHeader, CardTitle } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
 import { useVuelidate } from '@vuelidate/core'
-import { required, email as emailValidator, helpers } from '@vuelidate/validators'
+import { required, email as emailValidator, helpers, minLength } from '@vuelidate/validators'
 
 const router = useRouter()
 
@@ -19,11 +19,12 @@ const rules = computed(() => ({
   },
   password: {
     required: helpers.withMessage('Password is required.', required),
+    minLength: helpers.withMessage('Password must be at least 6 characters.', minLength(6)),
   },
 }))
 
 const v$ = useVuelidate(rules, {
-  email,
+  email: computed(() => email.value.trim()),
   password,
 })
 
@@ -56,7 +57,7 @@ const handleLogin = async () => {
       </CardHeader>
 
       <CardContent>
-        <form @submit.prevent="handleLogin" class="space-y-5">
+        <form @submit.prevent="handleLogin" novalidate class="space-y-5">
           <!-- Email -->
           <div class="space-y-2">
             <Label for="email">Email</Label>

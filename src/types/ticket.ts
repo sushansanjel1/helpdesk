@@ -1,5 +1,6 @@
 export type TicketRow = {
   id: number
+  public_id: string
   subject: string
   description: string
   category: string
@@ -20,6 +21,7 @@ export type TicketRow = {
  */
 export type Ticket = {
   id: number
+  publicId: string
   subject: string
   description: string
   category: string
@@ -41,7 +43,15 @@ export type TicketStatusAction = {
 
 export type CreateTicketInput = Omit<
   Ticket,
-  'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'status' | 'assignee' | 'assigneeId' | 'userId'
+  | 'id'
+  | 'publicId'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'deletedAt'
+  | 'status'
+  | 'assignee'
+  | 'assigneeId'
+  | 'userId'
 >
 
 /**

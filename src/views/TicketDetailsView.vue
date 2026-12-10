@@ -8,14 +8,13 @@ import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vu
 import {
   useTicketAssignment,
   useTicketMutations,
-  useTicketQueries,
   useTicketReporter,
   useTicketSoftDelete,
 } from '@/composable'
 import { useCsrs } from '@/composable/profile'
-
 import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
 import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
+import { ticketService } from '@/services/ticketService'
 import { useAuthStore } from '@/stores/auth'
 import type { Ticket } from '@/types/ticket'
 import { getAvailableStatusActions } from '@/utils/ticketStatus'
@@ -29,7 +28,6 @@ const authStore = useAuthStore()
 
 const { assignTicket, isAssigning } = useTicketAssignment()
 
-const { tickets, isFetching, fetchError, fetchTickets, refreshCurrentQuery } = useTicketQueries()
 const {
   isUpdating,
   isUpdatingDescription,
@@ -52,20 +50,53 @@ const descriptionEditor = ref<{
 
 const { csrs, isFetchingCsrs, fetchCsrs } = useCsrs()
 
-//Parse the formatted ticket reference from the URL into its database ID.
-const ticketId = computed(() => {
-  const ticketCode = route.params.ticketCode
-  if (typeof ticketCode !== 'string') return Number.NaN
-
-  const match = /^HD-(\d+)$/.exec(ticketCode)
-  if (!match) return Number.NaN
-
-  const id = Number(match[1])
-  return Number.isSafeInteger(id) && id > 0 ? id : Number.NaN
+// Fetch ticket using its public UUID from the URL
+const publicId = computed(() => {
+  const value = route.params.publicId
+  return typeof value === 'string' ? value : ''
 })
 
-//Find the corresponding ticket
-const ticket = computed(() => tickets.value.find((item) => item.id === ticketId.value))
+const ticket = ref<Ticket | null>(null)
+const isFetching = ref(false)
+const fetchError = ref<string | null>(null)
+
+let latestTicketRequest = 0
+
+const fetchTicket = async () => {
+  const requestId = ++latestTicketRequest
+  const id = publicId.value
+
+  ticket.value = null
+
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+  if (!uuidRegex.test(id)) {
+    fetchError.value = 'Invalid ticket URL.'
+    isFetching.value = false
+    return
+  }
+
+  isFetching.value = true
+  fetchError.value = null
+
+  try {
+    const result = await ticketService.getByPublicId(id)
+
+    if (requestId !== latestTicketRequest) return
+
+    ticket.value = result
+  } catch (error: unknown) {
+    if (requestId !== latestTicketRequest) return
+
+    fetchError.value = error instanceof Error ? error.message : 'Failed to fetch ticket.'
+  } finally {
+    if (requestId === latestTicketRequest) {
+      isFetching.value = false
+    }
+  }
+}
+watch(publicId, fetchTicket, { immediate: true })
+
 const attachments = ref<TicketAttachment[]>([])
 const isFetchingAttachments = ref(false)
 const attachmentError = ref<string | null>(null)
@@ -161,10 +192,12 @@ const handleAttachmentDownload = async (attachment: TicketAttachment) => {
 }
 
 watch(
-  ticketId,
-  (id) => {
-    if (Number.isInteger(id) && id > 0) {
-      fetchAttachments(id)
+  ticket,
+  (currentTicket) => {
+    if (currentTicket) {
+      fetchAttachments(currentTicket.id)
+    } else {
+      attachments.value = []
     }
   },
   { immediate: true },
@@ -190,6 +223,7 @@ watch(
   },
   { immediate: true },
 )
+
 // Assign, reassign, or unassign a ticket
 const handleAssignment = async (assigneeId: string | null) => {
   if (!ticket.value) return
@@ -199,11 +233,11 @@ const handleAssignment = async (assigneeId: string | null) => {
   const updatedTicket = await assignTicket(currentTicket.id, assigneeId)
 
   if (updatedTicket) {
+    ticket.value = updatedTicket
     selectedCsrId.value = updatedTicket.assigneeId ?? ''
   } else {
     // Restore the previous selection if the request fails
     selectedCsrId.value = currentTicket.assigneeId ?? ''
-    await refreshCurrentQuery()
   }
 }
 
@@ -213,42 +247,44 @@ const availableActions = computed(() => {
   return getAvailableStatusActions(ticket.value.status)
 })
 
-//Update ticket status
+// Update ticket status
 const handleStatusChange = async (status: Ticket['status']) => {
   if (!ticket.value) return
 
   const updated = await updateTicketStatus(ticket.value.id, status)
 
-  if (updated) await refreshCurrentQuery()
+  if (updated) ticket.value = updated
 }
 
+// Update ticket priority
 const handlePriorityChange = async (priority: Ticket['priority']) => {
   if (!ticket.value) return
 
   const updated = await updateTicketPriority(ticket.value.id, priority)
 
-  if (updated) await refreshCurrentQuery()
+  if (updated) ticket.value = updated
 }
 
+// Update ticket subject
 const handleSubjectSave = async (subject: string) => {
   if (!ticket.value) return
 
   const updated = await updateTicketSubject(ticket.value.id, subject)
 
-  if (updated) await refreshCurrentQuery()
+  if (updated) ticket.value = updated
 }
 
+// Update ticket description
 const handleDescriptionSave = async (description: string) => {
   if (!ticket.value) return
 
   const updatedTicket = await updateTicketDescription(ticket.value.id, description)
 
   if (updatedTicket) {
-    await refreshCurrentQuery()
+    ticket.value = updatedTicket
     descriptionEditor.value?.closeEditor()
   }
 }
-
 const handleTicketDelete = async () => {
   if (!ticket.value || isDeletingTicket.value) return
 
@@ -261,8 +297,6 @@ const handleTicketDelete = async () => {
 
 //Initial data fetching
 onMounted(() => {
-  fetchTickets()
-
   if (authStore.isManager) {
     fetchCsrs()
   }
@@ -281,13 +315,6 @@ onMounted(() => {
         class="rounded-lg border border-destructive/30 p-5 text-sm text-destructive"
       >
         {{ fetchError }}
-      </div>
-
-      <div
-        v-else-if="!Number.isInteger(ticketId) || ticketId <= 0"
-        class="py-12 text-center text-muted-foreground"
-      >
-        Invalid ticket ID.
       </div>
 
       <div v-else-if="!ticket" class="py-12 text-center text-muted-foreground">

@@ -10,6 +10,7 @@ import type {
 // Convert a database ticket into our frontend Ticket type
 const mapTicket = (ticket: TicketRow): Ticket => ({
   id: Number(ticket.id),
+  publicId: ticket.public_id,
   subject: ticket.subject,
   description: ticket.description,
   category: ticket.category,
@@ -25,7 +26,7 @@ const mapTicket = (ticket: TicketRow): Ticket => ({
 })
 
 const ticketColumns =
-  'id, subject, description, category, priority, type, status, assignee, assignee_id, created_at, updated_at, deleted_at, user_id'
+  'id, public_id, subject, description, category, priority, type, status, assignee, assignee_id, created_at, updated_at, deleted_at, user_id'
 
 export const ticketService = {
   // Fetch tickets visible to the current user
@@ -95,6 +96,26 @@ export const ticketService = {
       pageSize,
       totalPages: Math.ceil(totalCount / pageSize),
     }
+  },
+
+  // Fetch a single active ticket using its public UUID
+  async getByPublicId(publicId: string): Promise<Ticket> {
+    const { data, error } = await supabase
+      .from('tickets')
+      .select(ticketColumns)
+      .eq('public_id', publicId)
+      .is('deleted_at', null)
+      .maybeSingle()
+
+    if (error) {
+      throw new Error(`Failed to fetch ticket: ${error.message}`)
+    }
+
+    if (!data) {
+      throw new Error('Ticket not found or you do not have permission to view it.')
+    }
+
+    return mapTicket(data)
   },
 
   // Fetch deleted tickets visible to the current user.
@@ -340,4 +361,3 @@ export const ticketService = {
     return mapTicket(data)
   },
 }
-

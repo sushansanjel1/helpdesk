@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import RelativeTime from '@/components/lib/RelativeTime.vue'
-import { formatTicketNumber } from '@/utils/formatTicketNumber'
 import { getPriorityStyles } from '@/utils/priorityStyles'
 import { MoveUpRight, Trash2 } from 'lucide-vue-next'
 
@@ -301,7 +300,7 @@ function getStatusVariant(status: Ticket['status']) {
                     @click="
                       $router.push({
                         name: 'ticket-details',
-                        params: { ticketCode: formatTicketNumber(ticket.id) },
+                        params: { publicId: ticket.publicId },
                       })
                     "
                   >
