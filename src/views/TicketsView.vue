@@ -16,10 +16,12 @@ import {
   PaginationPrevious,
 } from '@/components/ui'
 import { useTicketMutations, useTicketQueries, useTicketSoftDelete } from '@/composable'
+import { useTicketExport } from '@/composable/useTicketExport'
 import { useAuthStore } from '@/stores/auth'
 import type { CreateTicketInput, Ticket, TicketQueryParams, ViewMode } from '@/types/ticket'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+
 // Stores and composables
 const authStore = useAuthStore()
 const route = useRoute()
@@ -42,6 +44,8 @@ const {
 } = useTicketQueries()
 
 const { isDeletingTicket, softDeleteTickets } = useTicketSoftDelete()
+
+const { exportAllTickets, isExporting } = useTicketExport()
 
 const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 
@@ -313,6 +317,9 @@ onBeforeUnmount(() => {
           :is-deleting-selected="isDeletingTicket"
           :can-delete-ticket="canDeleteTicket"
           @bulk-delete="handleBulkDelete"
+          :show-export-button="true"
+          :is-exporting="isExporting"
+          @export-all="exportAllTickets"
         />
 
         <div

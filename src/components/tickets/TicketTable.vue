@@ -28,7 +28,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import RelativeTime from '@/components/lib/RelativeTime.vue'
 import { getPriorityStyles } from '@/utils/priorityStyles'
-import { MoveUpRight, Trash2 } from 'lucide-vue-next'
+import { MoveUpRight, Trash2, FileDown } from 'lucide-vue-next'
 
 const props = withDefaults(
   defineProps<{
@@ -39,16 +39,21 @@ const props = withDefaults(
     showBulkActions?: boolean
     isDeletingSelected?: boolean
     canDeleteTicket?: (ticket: Ticket) => boolean
+    showExportButton?: boolean
+    isExporting?: boolean
   }>(),
   {
     showBulkActions: false,
     isDeletingSelected: false,
     canDeleteTicket: () => true,
+    showExportButton: false,
+    isExporting: false,
   },
 )
 
 const emit = defineEmits<{
   (event: 'bulk-delete', ticketIds: number[]): void
+  (event: 'export-all'): void
 }>()
 
 const selectedTicketIds = ref<number[]>([])
@@ -138,6 +143,17 @@ function getStatusVariant(status: Ticket['status']) {
       </div>
 
       <div class="flex items-center gap-3">
+        <Button
+          v-if="showExportButton"
+          type="button"
+          variant="outline"
+          :disabled="isExporting"
+          @click="emit('export-all')"
+        >
+          <FileDown class="mr-2 h-4 w-4" aria-hidden />
+          <span>{{ isExporting ? 'Exporting...' : 'Export All' }}</span>
+        </Button>
+
         <Button
           v-if="showBulkActions"
           type="button"
