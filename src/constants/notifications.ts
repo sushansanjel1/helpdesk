@@ -1,0 +1,58 @@
+import type { Notification } from '@/types/notifications'
+
+export const MOCK_NOTIFICATIONS: Notification[] = [
+  {
+    id: 1,
+    type: 'assigned',
+    title: 'New ticket assigned',
+    message: 'A ticket has been assigned to you.',
+    ticketId: 'HD-1024',
+    createdAt: '2 minutes ago',
+    isRead: false,
+  },
+  {
+    id: 2,
+    type: 'comment',
+    title: 'New comment received',
+    message: 'A new comment was added to your ticket.',
+    ticketId: 'HD-1020',
+    createdAt: '15 minutes ago',
+    isRead: false,
+  },
+  {
+    id: 3,
+    type: 'status',
+    title: 'Ticket status updated',
+    message: 'Your ticket status has changed to Resolved.',
+    ticketId: 'HD-1018',
+    createdAt: '1 hour ago',
+    isRead: false,
+  },
+  {
+    id: 4,
+    type: 'reassigned',
+    title: 'Ticket reassigned',
+    message: 'A ticket has been reassigned to another agent.',
+    ticketId: 'HD-1015',
+    createdAt: '3 hours ago',
+    isRead: true,
+  },
+  {
+    id: 5,
+    type: 'comment',
+    title: 'New comment received',
+    message: 'Someone replied to your ticket.',
+    ticketId: 'HD-1012',
+    createdAt: 'Yesterday',
+    isRead: true,
+  },
+  {
+    id: 6,
+    type: 'assigned',
+    title: 'New ticket assigned',
+    message: 'A new support ticket requires your attention.',
+    ticketId: 'HD-1009',
+    createdAt: 'Yesterday',
+    isRead: true,
+  },
+]

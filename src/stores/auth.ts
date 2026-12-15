@@ -3,13 +3,7 @@ import { defineStore } from 'pinia'
 import type { UserProfile } from '@/types/auth'
 import { authService } from '@/services/authService'
 import { USER_ROLE } from '@/constants'
-
-type ProfileFetch = {
-  userId: string
-  requestId: number
-  promise: Promise<void>
-  refreshPending: boolean
-}
+import type { ProfileFetch } from '@/types/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   //State
@@ -62,7 +56,9 @@ export const useAuthStore = defineStore('auth', () => {
 
     request.promise = Promise.resolve()
       .then(async () => {
-        do {
+        let shouldContinue = true
+
+        while (shouldContinue) {
           errorMessage.value = null
 
           try {
@@ -83,10 +79,9 @@ export const useAuthStore = defineStore('auth', () => {
             }
           }
 
-          const shouldRefresh = request.refreshPending && isCurrentProfileFetch(request)
+          shouldContinue = request.refreshPending && isCurrentProfileFetch(request)
           request.refreshPending = false
-          if (!shouldRefresh) break
-        } while (true)
+        }
       })
       .finally(() => {
         if (isCurrentProfileFetch(request)) {

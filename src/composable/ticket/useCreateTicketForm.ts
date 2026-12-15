@@ -11,6 +11,14 @@ export function useCreateTicket(
   saveTicket: (ticket: CreateTicketInput, images: File[]) => Promise<Ticket | null>,
 ) {
   // Form state
+
+  // const ticket = {
+  //   subject: ref(''),
+  //   description: ref(''),
+  //   category: ref(''),
+  //   priority: ref(''),
+  //   type: ref(''),
+  // }
   const subject = ref('')
   const description = ref('')
   const category = ref('')

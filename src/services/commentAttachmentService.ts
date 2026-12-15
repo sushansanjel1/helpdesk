@@ -11,6 +11,7 @@ import type {
   CommentAttachmentUploadResult,
 } from '@/types/comment'
 import { getErrorMessage } from '@/utils/errorMessage'
+import { getUniqueFileNames } from '@/utils/fileName'
 
 const attachmentColumns =
   'id, ticket_id, comment_id, file_name, file_path, file_size, mime_type, uploaded_by, created_at'
@@ -88,12 +89,31 @@ export const commentAttachmentService = {
       throw new Error('You must be logged in to upload comment images.')
     }
 
+    const { data: existingAttachments, error: existingAttachmentsError } = await supabase
+      .from('comment_attachments')
+      .select('file_name')
+      .eq('ticket_id', ticketId)
+      .eq('comment_id', commentId)
+
+    if (existingAttachmentsError) {
+      throw new Error(`Failed to check existing comment image names: ${existingAttachmentsError.message}`)
+    }
+
+    const uniqueFileNames = getUniqueFileNames(
+      files.map(({ name }) => name),
+      existingAttachments.map(({ file_name }) => file_name),
+    )
     const result: CommentAttachmentUploadResult = {
       attachments: [],
       failures: [],
     }
 
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
+      const attachmentName = uniqueFileNames[index]
+      if (!attachmentName) {
+        throw new Error('Failed to generate unique comment image names.')
+      }
+
       const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
       const fileName = `${crypto.randomUUID()}.${extension}`
       const filePath = `${ticketId}/${commentId}/${user.id}/${fileName}`
@@ -107,7 +127,7 @@ export const commentAttachmentService = {
           })
 
         if (uploadError) {
-          result.failures.push({ fileName: file.name, message: uploadError.message })
+          result.failures.push({ fileName: attachmentName, message: uploadError.message })
           continue
         }
 
@@ -116,7 +136,7 @@ export const commentAttachmentService = {
           .insert({
             ticket_id: ticketId,
             comment_id: commentId,
-            file_name: file.name,
+            file_name: attachmentName,
             file_path: filePath,
             file_size: file.size,
             mime_type: file.type,
@@ -127,7 +147,7 @@ export const commentAttachmentService = {
 
         if (metadataError) {
           result.failures.push({
-            fileName: file.name,
+            fileName: attachmentName,
             message: `Image uploaded, but attachment details could not be saved: ${metadataError.message}. The orphaned file will be handled by the cleanup process.`,
           })
           continue
@@ -138,12 +158,12 @@ export const commentAttachmentService = {
 
         if (attachment.urlError) {
           result.failures.push({
-            fileName: file.name,
+            fileName: attachmentName,
             message: `Image was saved, but its preview URL could not be generated: ${attachment.urlError}`,
           })
         }
       } catch (error: unknown) {
-        result.failures.push({ fileName: file.name, message: getErrorMessage(error) })
+        result.failures.push({ fileName: attachmentName, message: getErrorMessage(error) })
       }
     }
 

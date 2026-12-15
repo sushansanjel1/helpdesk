@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import {
   Button,
   Dialog,
@@ -22,7 +22,6 @@ const props = withDefaults(
     multiple?: boolean
     disabled?: boolean
     isProcessing?: boolean
-    existingImageUrls?: Array<string | null>
     confirmLabel?: string
     processingLabel?: string
     emptyMessage?: string
@@ -33,7 +32,6 @@ const props = withDefaults(
     multiple: true,
     disabled: false,
     isProcessing: false,
-    existingImageUrls: () => [],
     confirmLabel: 'Add images',
     processingLabel: 'Uploading...',
   },
@@ -41,7 +39,6 @@ const props = withDefaults(
 
 const open = defineModel<boolean>('open', { default: false })
 const files = defineModel<File[]>('files', { default: () => [] })
-const isCheckingDuplicates = ref(false)
 const uploaderFiles = computed<File[] | File | null>({
   get: () => (props.multiple ? files.value : (files.value[0] ?? null)),
   set: (value) => {
@@ -56,7 +53,7 @@ const emit = defineEmits<{
 }>()
 
 const updateOpen = (nextOpen: boolean) => {
-  if (!nextOpen && (props.isProcessing || isCheckingDuplicates.value)) return
+  if (!nextOpen && props.isProcessing) return
 
   if (!nextOpen) emit('cancel')
   open.value = nextOpen
@@ -66,7 +63,6 @@ const confirmUpload = () => {
   if (
     props.disabled ||
     props.isProcessing ||
-    isCheckingDuplicates.value ||
     files.value.length === 0
   ) {
     return
@@ -96,9 +92,7 @@ const confirmUpload = () => {
           :multiple="props.multiple"
           :max-size="props.maxSize"
           :max-files="props.maxFiles"
-          :existing-image-urls="props.existingImageUrls"
           :disabled="props.disabled || props.isProcessing"
-          v-model:is-checking="isCheckingDuplicates"
         />
         <UIImagePreview
           v-model="uploaderFiles"
@@ -112,7 +106,7 @@ const confirmUpload = () => {
           type="button"
           size="sm"
           variant="outline"
-          :disabled="props.isProcessing || isCheckingDuplicates"
+          :disabled="props.isProcessing"
           @click="updateOpen(false)"
         >
           Cancel
@@ -123,24 +117,13 @@ const confirmUpload = () => {
           :disabled="
             props.disabled ||
             props.isProcessing ||
-            isCheckingDuplicates ||
             props.maxFiles === 0 ||
             files.length === 0
           "
           @click="confirmUpload"
         >
-          <LoaderCircle
-            v-if="props.isProcessing || isCheckingDuplicates"
-            class="animate-spin"
-            aria-hidden="true"
-          />
-          {{
-            isCheckingDuplicates
-              ? 'Checking for duplicates...'
-              : props.isProcessing
-                ? props.processingLabel
-                : props.confirmLabel
-          }}
+          <LoaderCircle v-if="props.isProcessing" class="animate-spin" aria-hidden="true" />
+          {{ props.isProcessing ? props.processingLabel : props.confirmLabel }}
         </Button>
       </div>
     </DialogContent>

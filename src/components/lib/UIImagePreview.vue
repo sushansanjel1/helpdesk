@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
+import { getFileNameWithoutExtension } from '@/utils/fileName'
 
 interface Props {
   multiple?: boolean
@@ -67,10 +68,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="previews.length" class="w-full">
-    <div
-      class="grid gap-3"
-      :class="multiple ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-1'"
-    >
+    <div class="grid gap-3" :class="multiple ? 'grid-cols-3' : 'grid-cols-1'">
       <div
         v-for="(preview, index) in previews"
         :key="`${preview.file.name}-${index}`"
@@ -78,7 +76,7 @@ onBeforeUnmount(() => {
       >
         <img
           :src="preview.url"
-          :alt="preview.file.name"
+          :alt="getFileNameWithoutExtension(preview.file.name)"
           class="w-full object-cover"
           :class="multiple ? 'h-32 sm:h-40' : 'max-h-80'"
         />
@@ -87,7 +85,7 @@ onBeforeUnmount(() => {
         <button
           v-if="!disabled"
           type="button"
-          :aria-label="`Remove ${preview.file.name}`"
+          :aria-label="`Remove ${getFileNameWithoutExtension(preview.file.name)}`"
           class="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white transition hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           @click="removeImage(index)"
         >
@@ -96,7 +94,7 @@ onBeforeUnmount(() => {
 
         <!-- Filename -->
         <div class="truncate px-3 py-2 text-xs text-muted-foreground">
-          {{ preview.file.name }}
+          {{ getFileNameWithoutExtension(preview.file.name) }}
         </div>
       </div>
     </div>

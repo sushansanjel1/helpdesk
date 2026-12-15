@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { ImageOff, LoaderCircle, Trash2 } from 'lucide-vue-next'
 import ImagePreviewLightbox from '@/components/lib/ImagePreviewLightbox.vue'
 import type { CommentAttachment } from '@/types/comment'
+import { getFileNameWithoutExtension } from '@/utils/fileName'
 
 const props = defineProps<{
   attachments: CommentAttachment[]
@@ -59,12 +60,12 @@ const markAttachmentBroken = (attachmentId: string) => {
           "
           type="button"
           class="size-full cursor-zoom-in"
-          :aria-label="`Preview ${attachment.fileName}`"
+          :aria-label="`Preview ${getFileNameWithoutExtension(attachment.fileName)}`"
           @click="selectedAttachment = attachment"
         >
           <img
             :src="attachment.signedUrl"
-            :alt="attachment.fileName"
+            :alt="getFileNameWithoutExtension(attachment.fileName)"
             class="size-full object-cover"
             loading="lazy"
             @error="markAttachmentBroken(attachment.id)"
@@ -74,7 +75,7 @@ const markAttachmentBroken = (attachmentId: string) => {
           v-else
           class="flex size-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted-foreground"
           role="img"
-          :aria-label="`${attachment.fileName} preview unavailable`"
+          :aria-label="`${getFileNameWithoutExtension(attachment.fileName)} preview unavailable`"
           :title="attachment.urlError ?? 'Image could not be loaded.'"
         >
           <ImageOff class="size-5" aria-hidden="true" />
@@ -84,7 +85,7 @@ const markAttachmentBroken = (attachmentId: string) => {
         <button
           v-if="attachment.uploadedBy === props.currentUserId"
           type="button"
-          :aria-label="`Remove ${attachment.fileName}`"
+          :aria-label="`Remove ${getFileNameWithoutExtension(attachment.fileName)}`"
           :disabled="props.isDisabled || props.deletingAttachmentId !== null"
           class="absolute right-1 top-1 rounded-full bg-black/70 p-1.5 text-white opacity-100 transition hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
           @click.stop="emit('remove', attachment)"
@@ -102,7 +103,11 @@ const markAttachmentBroken = (attachmentId: string) => {
     <ImagePreviewLightbox
       :open="selectedAttachment !== null"
       :src="selectedAttachment?.signedUrl ?? ''"
-      :alt="selectedAttachment?.fileName ?? 'Comment image'"
+      :alt="
+        selectedAttachment
+          ? getFileNameWithoutExtension(selectedAttachment.fileName)
+          : 'Comment image'
+      "
       @close="selectedAttachment = null"
     />
   </div>

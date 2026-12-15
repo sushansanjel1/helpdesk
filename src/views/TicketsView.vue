@@ -125,7 +125,7 @@ const handleFilterChange = (filters: {
     searchDebounceTimer = setTimeout(() => {
       searchDebounceTimer = undefined
       debouncedSearchQuery.value = searchQuery.value
-    }, 450)
+    }, 300)
   }
 
   if (statusChanged) {
@@ -208,6 +208,7 @@ onBeforeUnmount(() => {
   if (searchDebounceTimer !== undefined) {
     clearTimeout(searchDebounceTimer)
   }
+
   cancelFetch()
 })
 </script>

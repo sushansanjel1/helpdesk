@@ -81,31 +81,33 @@ const isBusy = computed(
       v-if="props.state.replyingToCommentId === props.comment.id"
       class="ml-6 space-y-3 sm:ml-10"
     >
-      <TiptapRichTextEditor
-        v-model:content="replyDraft"
-        placeholder="Write a reply..."
-        editor-class="min-h-24"
-        :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
-        auto-focus
-      >
-        <template #toolbar-end>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
-            @mousedown.prevent
-            @click="emit('addReplyAttachments')"
-          >
-            <Paperclip aria-hidden="true" />
-            Add attachments
-            <span v-if="props.state.replyImageCount">{{ props.state.replyImageCount }}/5</span>
-          </Button>
-        </template>
-        <template #attachments>
-          <UIImagePreview v-model="replyImages" multiple :disabled="isBusy" />
-        </template>
-      </TiptapRichTextEditor>
+      <div class="overflow-hidden rounded-xl border border-input bg-background">
+        <TiptapRichTextEditor
+          v-model:content="replyDraft"
+          placeholder="Write a reply..."
+          editor-class="min-h-24"
+          :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
+          auto-focus
+        >
+          <template #toolbar-end>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
+              @mousedown.prevent
+              @click="emit('addReplyAttachments')"
+            >
+              <Paperclip aria-hidden="true" />
+              Add attachments
+              <span v-if="props.state.replyImageCount">{{ props.state.replyImageCount }}/5</span>
+            </Button>
+          </template>
+          <template #attachments>
+            <UIImagePreview v-model="replyImages" multiple :disabled="isBusy" />
+          </template>
+        </TiptapRichTextEditor>
+      </div>
 
       <div class="flex justify-end gap-2">
         <Button

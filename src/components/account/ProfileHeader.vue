@@ -8,10 +8,6 @@ import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 const authStore = useAuthStore()
 
 const userName = computed(() => authStore.profile?.fullName || 'User')
-const existingAvatarImageUrls = computed(() => {
-  const avatarUrl = authStore.profile?.avatarUrl
-  return avatarUrl ? [avatarUrl] : []
-})
 
 const avatarDialogOpen = ref(false)
 const avatarFiles = ref<File[]>([])
@@ -98,7 +94,6 @@ const cancelAvatarUpload = () => {
       :max-size="2"
       :max-files="1"
       :multiple="false"
-      :existing-image-urls="existingAvatarImageUrls"
       :is-processing="authStore.isUploadingAvatar"
       confirm-label="Upload picture"
       processing-label="Uploading..."
