@@ -4,7 +4,8 @@ import { ref, computed } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import { required, helpers } from '@vuelidate/validators'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
-import { hasMeaningfulText } from '@/utils/textChecker'
+import { MAX_TICKET_DESCRIPTION_LENGTH, MIN_TICKET_DESCRIPTION_LENGTH } from '@/constants/ticket'
+import { getPlainText, hasMeaningfulText } from '@/utils/textChecker'
 import { toast } from 'vue-sonner'
 
 export function useCreateTicket(
@@ -43,6 +44,14 @@ export function useCreateTicket(
     description: {
       required: helpers.withMessage('Please enter a description.', (value: string) =>
         hasMeaningfulText(value),
+      ),
+      minLength: helpers.withMessage(
+        'Description must contain at least 10 characters.',
+        (value: string) => getPlainText(value).trim().length >= MIN_TICKET_DESCRIPTION_LENGTH,
+      ),
+      maxLength: helpers.withMessage(
+        'Description cannot exceed 5000 characters.',
+        (value: string) => getPlainText(value).length <= MAX_TICKET_DESCRIPTION_LENGTH,
       ),
     },
     category: {

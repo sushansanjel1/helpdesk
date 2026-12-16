@@ -72,9 +72,9 @@ watch(isDialogOpen, (newValue) => {
     </DialogTrigger>
 
     <DialogContent
-      class="max-h-[90vh] overflow-y-auto border-slate-200 bg-white p-6 sm:max-w-2xl sm:p-8"
+      class="flex h-[min(90vh,48rem)] max-h-[90vh] flex-col overflow-hidden rounded-xl border-slate-200 bg-white p-6 shadow-xl sm:max-w-5xl sm:p-8"
     >
-      <DialogHeader class="space-y-2">
+      <DialogHeader class="shrink-0 space-y-2 border-b border-slate-100 pb-4">
         <DialogTitle class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
           Create a new ticket
         </DialogTitle>
@@ -84,7 +84,7 @@ watch(isDialogOpen, (newValue) => {
         </DialogDescription>
       </DialogHeader>
 
-      <div class="mt-4">
+      <div class="min-h-0 flex-1">
         <CreateTicketForm
           :subject="subject"
           @update:subject="subject = $event"

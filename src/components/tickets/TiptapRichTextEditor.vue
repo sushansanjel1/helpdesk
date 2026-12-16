@@ -5,7 +5,7 @@ import Link from '@tiptap/extension-link'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { Bold, Italic, List, ListOrdered } from 'lucide-vue-next'
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -15,11 +15,13 @@ const props = withDefaults(
     id?: string
     disabled?: boolean
     autoFocus?: boolean
+    maxLength?: number
   }>(),
   {
     editorClass: 'min-h-28',
     disabled: false,
     autoFocus: false,
+    maxLength: 1000,
   },
 )
 
@@ -27,6 +29,15 @@ const emit = defineEmits<{
   'update:content': [content: string]
   blur: []
 }>()
+
+const characterCount = ref(0)
+const characterCountClass = computed(() => {
+  if (characterCount.value >= props.maxLength) return 'text-destructive'
+  if (props.maxLength > 0 && characterCount.value >= props.maxLength * 0.9) {
+    return 'text-amber-600 dark:text-amber-400'
+  }
+  return 'text-muted-foreground'
+})
 
 const prepareContent = (content: string) => {
   const safeContent = sanitizeRichText(content)
@@ -87,6 +98,7 @@ const editor = useEditor({
     },
   },
   onUpdate: ({ editor: currentEditor }) => {
+    characterCount.value = currentEditor.getText().length
     emit('update:content', currentEditor.getHTML())
   },
   onBlur: () => emit('blur'),
@@ -102,6 +114,8 @@ watch(
     if (editor.value && editor.value.getHTML() !== preparedContent) {
       editor.value.commands.setContent(preparedContent || '', { emitUpdate: false })
     }
+
+    characterCount.value = editor.value?.getText().length ?? 0
   },
 )
 
@@ -115,9 +129,10 @@ watch(
 watch(
   editor,
   (currentEditor) => {
-    if (currentEditor && props.autoFocus) {
-      currentEditor.commands.focus('end')
-    }
+    if (!currentEditor) return
+
+    characterCount.value = currentEditor.getText().length
+    if (props.autoFocus) currentEditor.commands.focus('end')
   },
   { flush: 'post' },
 )
@@ -177,7 +192,7 @@ defineExpose({ focus })
       <slot name="toolbar-end" />
     </div>
 
-    <div class="relative px-3 py-2">
+    <div class="relative max-h-60 overflow-y-auto px-3 py-2">
       <EditorContent :editor="editor" />
       <span
         v-if="isEmpty"
@@ -186,6 +201,9 @@ defineExpose({ focus })
       >
         {{ placeholder }}
       </span>
+    </div>
+    <div class="px-3 pb-2 text-right text-xs" :class="characterCountClass" aria-live="polite">
+      {{ characterCount }} / {{ props.maxLength }} characters
     </div>
     <slot name="attachments" />
   </div>

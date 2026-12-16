@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui'
+import { MAX_TICKET_DESCRIPTION_LENGTH, MIN_TICKET_DESCRIPTION_LENGTH } from '@/constants/ticket'
 import { sanitizeRichText } from '@/lib/utils'
-import { hasMeaningfulText } from '@/utils/textChecker'
+import { getPlainText, hasMeaningfulText } from '@/utils/textChecker'
 import TiptapRichTextEditor from '@/components/tickets/TiptapRichTextEditor.vue'
 
 const props = defineProps<{
@@ -17,6 +18,18 @@ const emit = defineEmits<{
 const isEditing = ref(false)
 const editedDescription = ref(props.description)
 const safeDescription = computed(() => sanitizeRichText(props.description))
+const descriptionValidationMessage = computed(() => {
+  const plainText = getPlainText(sanitizeRichText(editedDescription.value))
+
+  if (plainText.trim().length < MIN_TICKET_DESCRIPTION_LENGTH) {
+    return 'Description must contain at least 10 characters.'
+  }
+  if (plainText.length > MAX_TICKET_DESCRIPTION_LENGTH) {
+    return 'Description cannot exceed 5000 characters.'
+  }
+
+  return null
+})
 
 //Keep the Local description synchronized with the ticket
 
@@ -42,7 +55,9 @@ const cancelEditing = () => {
 const saveDescription = () => {
   const description = sanitizeRichText(editedDescription.value).trim()
 
-  if (props.isSaving || !hasMeaningfulText(description)) return
+  if (props.isSaving || descriptionValidationMessage.value || !hasMeaningfulText(description)) {
+    return
+  }
 
   emit('save', description)
 }
@@ -85,10 +100,15 @@ defineExpose({
           <TiptapRichTextEditor
             v-model:content="editedDescription"
             placeholder="Add a description..."
+            :max-length="5000"
             editor-class="min-h-32"
             :disabled="isSaving"
             auto-focus
           />
+
+          <p v-if="descriptionValidationMessage" class="text-xs text-destructive" role="alert">
+            {{ descriptionValidationMessage }}
+          </p>
 
           <div class="flex justify-end gap-2">
             <Button size="sm" variant="outline" :disabled="isSaving" @click="cancelEditing">
@@ -97,7 +117,7 @@ defineExpose({
 
             <Button
               size="sm"
-              :disabled="isSaving || !hasMeaningfulText(editedDescription)"
+              :disabled="isSaving || Boolean(descriptionValidationMessage)"
               @click="saveDescription"
             >
               {{ isSaving ? 'Saving...' : 'Save' }}
