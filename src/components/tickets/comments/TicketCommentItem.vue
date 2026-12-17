@@ -183,6 +183,16 @@ const authorInitial = computed(() => props.authorName.charAt(0).toUpperCase() ||
 </template>
 
 <style scoped>
+.comment-content {
+  overflow-wrap: anywhere;
+}
+
+.comment-content :deep(pre) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .comment-timestamp :deep(time) {
   cursor: pointer;
 }

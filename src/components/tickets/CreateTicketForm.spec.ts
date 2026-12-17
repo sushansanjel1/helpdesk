@@ -16,6 +16,9 @@ const ButtonStub = defineComponent({
 
 const TiptapStub = defineComponent({
   name: 'TiptapRichTextEditor',
+  props: {
+    constrainHeight: { type: Boolean, default: false },
+  },
   emits: ['update:content', 'blur'],
   setup() {
     return () => h('div')
@@ -68,6 +71,7 @@ describe('CreateTicketForm', () => {
     expect(subjectClasses).toContain('focus-visible:ring-red-500')
 
     const editorElement = wrapper.findComponent(TiptapStub).element
+    expect(wrapper.findComponent(TiptapStub).props('constrainHeight')).toBe(true)
     expect(editorElement.parentElement?.classList.contains('border-red-500')).toBe(true)
     expect(editorElement.parentElement?.classList.contains('focus-within:ring-[1.5px]')).toBe(true)
     expect(editorElement.parentElement?.classList.contains('focus-within:ring-red-500')).toBe(true)

@@ -37,7 +37,7 @@ onUnmounted(() => {
 
     <div
       :class="isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'"
-      class="transition-[margin] duration-300 ease-in-out"
+      class="sticky top-16 z-20 bg-white transition-[margin] duration-300 ease-in-out lg:top-0"
     >
       <div v-if="authStore.isLoading" class="px-4 py-2 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl">Loading user profile...</div>

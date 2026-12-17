@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
     <div class="mx-auto max-w-7xl space-y-8">
       <!-- Page Header -->
       <header
-        class="sticky top-0 z-20 flex flex-col gap-4 bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+        class="sticky top-25 z-20 flex flex-col gap-4 bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:top-9"
       >
         <div class="space-y-1">
           <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Tickets</h1>

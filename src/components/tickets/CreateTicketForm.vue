@@ -97,7 +97,7 @@ const saveImages = () => {
 <template>
   <form class="flex h-full min-h-0 flex-col" @submit.prevent="emit('submit')">
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <div class="px-2 pt-1 pb-32">
+      <div class="px-2 pt-1 pb-5">
         <FieldGroup class="gap-5">
           <!-- Subject -->
           <Field class="gap-2">
@@ -135,6 +135,8 @@ const saveImages = () => {
                   : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-blue-500'
               "
             >
+              <!-- You can pass [constrain-height] as props to the TiptapRichTextEditor if you don't want
+            the text editor to expand. -->
               <TiptapRichTextEditor
                 id="description"
                 :content="props.description"
@@ -210,7 +212,7 @@ const saveImages = () => {
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
 
-                <SelectContent side="bottom" :side-flip="false">
+                <SelectContent>
                   <SelectItem
                     v-for="option in TICKET_CATEGORIES"
                     :key="option.value"
@@ -251,7 +253,7 @@ const saveImages = () => {
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
 
-                <SelectContent side="bottom" :side-flip="false">
+                <SelectContent>
                   <SelectItem
                     v-for="option in TICKET_PRIORITIES"
                     :key="option.value"
@@ -294,7 +296,7 @@ const saveImages = () => {
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
 
-                <SelectContent side="bottom" :side-flip="false">
+                <SelectContent>
                   <SelectItem
                     v-for="option in TICKET_TYPES"
                     :key="option.value"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
 import type { Ticket } from '@/types/ticket'
 import { Button } from '@/components/ui'
 import { Check, X } from 'lucide-vue-next'
@@ -27,14 +27,14 @@ watch(
   },
 )
 
-const startEditing = async () => {
+const startEditing = () => {
   editedSubject.value = props.ticket.subject
   areActionsVisible.value = true
   isEditing.value = true
+}
 
-  await nextTick()
+const focusSubjectInput = () => {
   subjectInput.value?.focus()
-  subjectInput.value?.select()
 }
 
 const hideActionsOnOutsideClick = (event: PointerEvent) => {
@@ -77,17 +77,17 @@ const saveSubject = () => {
 </script>
 
 <template>
-  <section class="space-y-3">
+  <section class="space-y-2">
     <p class="font-semibold text-foreground">Subject:</p>
-    <div ref="subjectSection" class="min-h-20">
-      <Transition name="subject-mode" mode="out-in">
+    <div ref="subjectSection" class="relative">
+      <Transition name="subject-mode" mode="out-in" @enter="focusSubjectInput">
         <!-- Inline editable subject -->
-        <div v-if="isEditing" key="editing" class="space-y-2">
+        <div v-if="isEditing" key="editing">
           <input
             ref="subjectInput"
             v-model="editedSubject"
             maxlength="150"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 text-xl leading-6 font-semibold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="w-full rounded-md border border-input bg-background px-3 py-2 leading-6 font-semibold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             placeholder="Enter ticket subject"
             @focus="areActionsVisible = true"
             @pointerdown="areActionsVisible = true"
@@ -96,7 +96,10 @@ const saveSubject = () => {
           />
 
           <Transition name="subject-actions">
-            <div v-if="areActionsVisible" class="flex items-center justify-end gap-2">
+            <div
+              v-if="areActionsVisible"
+              class="absolute right-0 top-full z-10 mt-2 flex items-center gap-2"
+            >
               <Button
                 size="icon"
                 class="h-8 w-8"
@@ -125,7 +128,7 @@ const saveSubject = () => {
         <p
           v-else
           key="display"
-          class="min-h-20 cursor-text -mx-2 rounded-md border border-transparent px-2 py-1 text-xl leading-6 font-semibold tracking-tight text-foreground transition-colors hover:border-border hover:bg-muted/40"
+          class="-mx-2 flex min-h-11 cursor-text items-center rounded-md px-2 text-xl leading-6 font-semibold tracking-tight text-foreground transition-shadow hover:bg-gray-100"
           title="Click to edit subject"
           @click="startEditing"
         >

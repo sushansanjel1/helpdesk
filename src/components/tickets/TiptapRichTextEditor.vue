@@ -16,21 +16,29 @@ const props = withDefaults(
     disabled?: boolean
     autoFocus?: boolean
     maxLength?: number
+    constrainHeight?: boolean
   }>(),
   {
     editorClass: 'min-h-28',
     disabled: false,
     autoFocus: false,
     maxLength: 1000,
+    constrainHeight: false,
   },
 )
 
 const emit = defineEmits<{
   'update:content': [content: string]
+  'character-count': [count: number]
   blur: []
 }>()
 
 const characterCount = ref(0)
+const syncCharacterCount = (count: number) => {
+  characterCount.value = count
+  emit('character-count', count)
+}
+
 const characterCountClass = computed(() => {
   if (characterCount.value >= props.maxLength) return 'text-destructive'
   if (props.maxLength > 0 && characterCount.value >= props.maxLength * 0.9) {
@@ -98,7 +106,7 @@ const editor = useEditor({
     },
   },
   onUpdate: ({ editor: currentEditor }) => {
-    characterCount.value = currentEditor.getText().length
+    syncCharacterCount(currentEditor.getText().length)
     emit('update:content', currentEditor.getHTML())
   },
   onBlur: () => emit('blur'),
@@ -115,7 +123,7 @@ watch(
       editor.value.commands.setContent(preparedContent || '', { emitUpdate: false })
     }
 
-    characterCount.value = editor.value?.getText().length ?? 0
+    syncCharacterCount(editor.value?.getText().length ?? 0)
   },
 )
 
@@ -131,7 +139,7 @@ watch(
   (currentEditor) => {
     if (!currentEditor) return
 
-    characterCount.value = currentEditor.getText().length
+    syncCharacterCount(currentEditor.getText().length)
     if (props.autoFocus) currentEditor.commands.focus('end')
   },
   { flush: 'post' },
@@ -192,7 +200,7 @@ defineExpose({ focus })
       <slot name="toolbar-end" />
     </div>
 
-    <div class="relative max-h-60 overflow-y-auto px-3 py-2">
+    <div class="relative px-3 py-2" :class="constrainHeight ? 'max-h-60 overflow-y-auto' : ''">
       <EditorContent :editor="editor" />
       <span
         v-if="isEmpty"

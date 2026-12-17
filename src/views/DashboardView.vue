@@ -94,7 +94,7 @@ onMounted(() => {
 <template>
   <div class="min-h-screen px-4 pb-8 pt-5 sm:px-6 lg:px-8 lg:pt-8">
     <div class="mx-auto max-w-7xl space-y-8">
-      <DashboardHeading class="sticky top-0 z-20" />
+      <DashboardHeading class="sticky top-25 z-20 lg:top-9" />
       <SupportOverview :tickets="tickets" />
 
       <!-- Dashboard charts -->

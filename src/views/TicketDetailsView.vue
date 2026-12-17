@@ -18,7 +18,7 @@ import { ticketService } from '@/services/ticketService'
 import { useAuthStore } from '@/stores/auth'
 import type { Ticket } from '@/types/ticket'
 import { getAvailableStatusActions } from '@/utils/ticketStatus'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
@@ -295,12 +295,13 @@ const handleTicketDelete = async () => {
   await router.push({ name: 'tickets' })
 }
 
-//Initial data fetching
-onMounted(() => {
-  if (authStore.isManager) {
-    fetchCsrs()
-  }
-})
+watch(
+  () => authStore.isManager,
+  (isManager) => {
+    if (isManager) void fetchCsrs()
+  },
+  { immediate: true },
+)
 </script>
 <template>
   <main class="min-h-screen bg-background px-4 py-6 sm:px-6 lg:px-8">
@@ -326,9 +327,12 @@ onMounted(() => {
         <!-- Main content -->
         <div class="min-w-0 space-y-8">
           <!-- Ticket header -->
-          <TicketHeader :ticket="ticket" :is-saving="isUpdatingSubject" @save="handleSubjectSave" />
-
-          <!-- <div class="border-t" /> -->
+          <TicketHeader
+            class="sticky top-29 z-20 bg-background lg:top-13"
+            :ticket="ticket"
+            :is-saving="isUpdatingSubject"
+            @save="handleSubjectSave"
+          />
 
           <!-- Description -->
           <TicketDescription
@@ -356,7 +360,7 @@ onMounted(() => {
         </div>
 
         <!-- Right sidebar -->
-        <div class="min-w-0">
+        <div class="min-w-0 lg:sticky lg:top-13 lg:self-start">
           <TicketDetailsSidebar
             :ticket="ticket"
             :csrs="csrs"

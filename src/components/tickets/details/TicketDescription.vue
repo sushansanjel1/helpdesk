@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui'
 import { MAX_TICKET_DESCRIPTION_LENGTH, MIN_TICKET_DESCRIPTION_LENGTH } from '@/constants/ticket'
+import { useTicketDescriptionExpandable } from '@/composable/useTicketDescriptionExpandable'
 import { sanitizeRichText } from '@/lib/utils'
 import { getPlainText, hasMeaningfulText } from '@/utils/textChecker'
 import TiptapRichTextEditor from '@/components/tickets/TiptapRichTextEditor.vue'
@@ -18,6 +19,12 @@ const emit = defineEmits<{
 const isEditing = ref(false)
 const editedDescription = ref(props.description)
 const safeDescription = computed(() => sanitizeRichText(props.description))
+const {
+  contentElement: descriptionContent,
+  isExpanded: isDescriptionExpanded,
+  hasOverflow: hasDescriptionOverflow,
+} = useTicketDescriptionExpandable(safeDescription)
+
 const descriptionValidationMessage = computed(() => {
   const plainText = getPlainText(sanitizeRichText(editedDescription.value))
 
@@ -72,7 +79,7 @@ defineExpose({
 
 <template>
   <section class="space-y-4">
-    <p class="text-gray-800 font-semibold text-foreground">Description:</p>
+    <p class="text-gray-800 font-semibold">Description:</p>
 
     <div class="min-h-48">
       <Transition name="description-mode" mode="out-in">
@@ -83,7 +90,25 @@ defineExpose({
             class="min-h-48 cursor-pointer rounded-md p-3 text-sm leading-5 transition-colors hover:bg-slate-100"
             @click="startEditing"
           >
-            <div class="description-content text-sm leading-5" v-html="safeDescription" />
+            <div
+              ref="descriptionContent"
+              class="description-content text-sm leading-5"
+              :class="{
+                'description-content--collapsed': !isDescriptionExpanded,
+                'description-content--faded': hasDescriptionOverflow && !isDescriptionExpanded,
+              }"
+              v-html="safeDescription"
+            />
+
+            <button
+              v-if="hasDescriptionOverflow"
+              type="button"
+              class="mt-3 text-sm font-medium text-primary hover:underline"
+              :aria-expanded="isDescriptionExpanded"
+              @click.stop="isDescriptionExpanded = !isDescriptionExpanded"
+            >
+              {{ isDescriptionExpanded ? 'Show less' : 'Show full description' }}
+            </button>
           </div>
 
           <p
@@ -132,6 +157,26 @@ defineExpose({
 </template>
 
 <style scoped>
+.description-content--collapsed {
+  max-height: 10rem;
+  overflow: hidden;
+}
+
+.description-content--faded {
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 78%, transparent 100%);
+}
+
+.description-content {
+  overflow-wrap: anywhere;
+}
+
+.description-content :deep(pre) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .description-mode-enter-active,
 .description-mode-leave-active {
   transition:
