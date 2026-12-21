@@ -17,19 +17,18 @@ export function useCreateTicket(
   saveTicket: (ticket: CreateTicketInput, images: File[]) => Promise<Ticket | null>,
 ) {
   // Form state
-
-  // const ticket = {
-  //   subject: ref(''),
-  //   description: ref(''),
-  //   category: ref(''),
-  //   priority: ref(''),
-  //   type: ref(''),
-  // }
-  const subject = ref('')
-  const description = ref('')
-  const category = ref('')
-  const priority = ref('')
-  const type = ref('')
+  const ticket = {
+    subject: ref(''),
+    description: ref(''),
+    category: ref(''),
+    priority: ref(''),
+    type: ref(''),
+  }
+  // const subject = ref('')
+  // const description = ref('')
+  // const category = ref('')
+  // const priority = ref('')
+  // const type = ref('')
 
   // Loading state
   const isSaving = ref(false)
@@ -75,21 +74,15 @@ export function useCreateTicket(
   }))
 
   // Vuelidate instance
-  const v$ = useVuelidate(rules, {
-    subject,
-    description,
-    category,
-    priority,
-    type,
-  })
+  const v$ = useVuelidate(rules, ticket)
 
   // Reset form values and validation
   function resetForm() {
-    subject.value = ''
-    description.value = ''
-    category.value = ''
-    priority.value = ''
-    type.value = ''
+    ticket.subject.value = ''
+    ticket.description.value = ''
+    ticket.category.value = ''
+    ticket.priority.value = ''
+    ticket.type.value = ''
 
     v$.value.$reset()
   }
@@ -110,11 +103,11 @@ export function useCreateTicket(
 
     try {
       const newTicket: CreateTicketInput = {
-        subject: subject.value.trim(),
-        description: description.value.trim(),
-        category: category.value,
-        priority: priority.value,
-        type: type.value,
+        subject: ticket.subject.value.trim(),
+        description: ticket.description.value.trim(),
+        category: ticket.category.value,
+        priority: ticket.priority.value,
+        type: ticket.type.value,
       }
 
       const savedTicket = await saveTicket(newTicket, images)
@@ -133,11 +126,7 @@ export function useCreateTicket(
   }
 
   return {
-    subject,
-    description,
-    category,
-    priority,
-    type,
+    ticket,
     isSaving,
     v$,
     createTicket,

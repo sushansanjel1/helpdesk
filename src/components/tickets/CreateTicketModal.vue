@@ -19,24 +19,21 @@ const props = defineProps<{
 }>()
 
 // Form state, validation, and submission logic
-const {
-  subject,
-  description,
-  category,
-  priority,
-  type,
-  isSaving,
-  v$,
-  createTicket,
-  resetValidation,
-} = useCreateTicket(props.saveTicket)
+const { ticket, isSaving, v$, createTicket, resetValidation, resetForm } = useCreateTicket(
+  props.saveTicket,
+)
 
+const { category, description, priority, subject, type } = ticket
 // Image upload state
 const images = ref<File[]>([])
 
 // Dialog state
 const isDialogOpen = ref(false)
 
+const handleCancel = () => {
+  isDialogOpen.value = false
+  resetForm()
+}
 // Handle successful ticket creation
 async function handleCreateTicket() {
   const isCreated = await createTicket(images.value)
@@ -101,7 +98,7 @@ watch(isDialogOpen, (newValue) => {
           :is-saving="isSaving"
           :v$="v$"
           @submit="handleCreateTicket"
-          @cancel="isDialogOpen = false"
+          @cancel="handleCancel"
         />
       </div>
     </DialogContent>
