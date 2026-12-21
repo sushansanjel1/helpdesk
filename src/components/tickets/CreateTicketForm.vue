@@ -14,30 +14,18 @@ import {
 } from '@/components/ui'
 import {
   MAX_TICKET_IMAGE_ATTACHMENTS,
+  MAX_TICKET_SUBJECT_LENGTH,
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
   TICKET_TYPES,
+  MAX_TICKET_DESCRIPTION_LENGTH,
 } from '@/constants/ticket'
 import { getPriorityStyles } from '@/utils/priorityStyles'
-import type { ErrorObject } from '@vuelidate/core'
+import type { TicketFormValidation } from '@/types/ticket.ts'
 import { LoaderCircle } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import UIImagePreview from '../lib/UIImagePreview.vue'
 import TiptapRichTextEditor from './TiptapRichTextEditor.vue'
-
-type ValidationField = {
-  $error: boolean
-  $errors: ErrorObject[]
-  $touch: () => void
-}
-
-type TicketFormValidation = {
-  subject: ValidationField
-  description: ValidationField
-  category: ValidationField
-  priority: ValidationField
-  type: ValidationField
-}
 
 const props = defineProps<{
   subject: string
@@ -71,6 +59,16 @@ const updateSubject = (value: string | number) => {
   props.v$.subject.$touch()
 }
 
+const subjectCharacterCountClass = computed(() => {
+  if (props.v$.subject.$error || props.subject.length >= MAX_TICKET_SUBJECT_LENGTH) {
+    return 'text-red-500'
+  }
+  if (props.subject.length >= MAX_TICKET_SUBJECT_LENGTH * 0.9) {
+    return 'text-amber-600 dark:text-amber-400'
+  }
+  return 'text-muted-foreground'
+})
+
 const imagesModel = computed({
   get: () => props.images,
   set: (value) => emit('update:images', Array.isArray(value) ? value : []),
@@ -103,18 +101,28 @@ const saveImages = () => {
           <Field class="gap-2">
             <FieldLabel for="subject" class="font-medium text-slate-700"> Subject </FieldLabel>
 
-            <Input
-              id="subject"
-              :model-value="props.subject"
-              @update:model-value="updateSubject"
-              placeholder="e.g. Unable to access my account"
-              class="border-slate-200 focus-visible:border-blue-500 focus-visible:ring-blue-500 focus-visible:ring-[1.5px]"
-              :class="{
-                'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500':
-                  props.v$.subject.$error,
-              }"
-              @blur="props.v$.subject.$touch"
-            />
+            <div class="relative">
+              <Input
+                id="subject"
+                :model-value="props.subject"
+                @update:model-value="updateSubject"
+                placeholder="e.g. Unable to access my account"
+                class="border-slate-200 pr-20 focus-visible:border-blue-500 focus-visible:ring-blue-500 focus-visible:ring-[1.5px]"
+                :class="{
+                  'border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500':
+                    props.v$.subject.$error,
+                }"
+                @blur="props.v$.subject.$touch"
+              />
+              <span
+                class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs"
+                :class="subjectCharacterCountClass"
+                :aria-label="`${props.subject.length} of ${MAX_TICKET_SUBJECT_LENGTH} characters`"
+                aria-live="polite"
+              >
+                {{ props.subject.length }}/{{ MAX_TICKET_SUBJECT_LENGTH }}
+              </span>
+            </div>
 
             <p v-if="props.v$.subject.$error" class="text-xs text-red-500">
               {{ props.v$.subject.$errors[0]?.$message }}
@@ -142,7 +150,7 @@ const saveImages = () => {
                 :content="props.description"
                 @update:content="updateDescription"
                 placeholder="Describe what happened and what you were trying to do..."
-                :max-length="5000"
+                :max-length="MAX_TICKET_DESCRIPTION_LENGTH"
                 editor-class="min-h-32"
                 @blur="props.v$.description.$touch"
               />
@@ -331,7 +339,7 @@ const saveImages = () => {
 
       <Button
         type="submit"
-        :disabled="props.isSaving || props.v$.description.$error"
+        :disabled="props.isSaving || props.v$.$invalid"
         class="w-full sm:w-auto"
       >
         <LoaderCircle v-if="props.isSaving" class="mr-2 size-4 animate-spin" />

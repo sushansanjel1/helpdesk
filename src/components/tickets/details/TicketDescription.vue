@@ -29,10 +29,10 @@ const descriptionValidationMessage = computed(() => {
   const plainText = getPlainText(sanitizeRichText(editedDescription.value))
 
   if (plainText.trim().length < MIN_TICKET_DESCRIPTION_LENGTH) {
-    return 'Description must contain at least 10 characters.'
+    return `Description must contain at least ${MIN_TICKET_DESCRIPTION_LENGTH} characters.`
   }
   if (plainText.length > MAX_TICKET_DESCRIPTION_LENGTH) {
-    return 'Description cannot exceed 5000 characters.'
+    return `Description cannot exceed ${MAX_TICKET_DESCRIPTION_LENGTH} characters.`
   }
 
   return null
@@ -125,7 +125,7 @@ defineExpose({
           <TiptapRichTextEditor
             v-model:content="editedDescription"
             placeholder="Add a description..."
-            :max-length="5000"
+            :max-length="MAX_TICKET_DESCRIPTION_LENGTH"
             editor-class="min-h-32"
             :disabled="isSaving"
             auto-focus

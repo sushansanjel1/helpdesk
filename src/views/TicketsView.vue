@@ -100,7 +100,9 @@ const handleSaveTicket = async (
   ticket: CreateTicketInput,
   images: File[],
 ): Promise<Ticket | null> => {
-  return await addTicket(ticket, images)
+  const created = await addTicket(ticket, images)
+  if (created) await refreshCurrentQuery()
+  return created
 }
 
 // Receive filter changes
@@ -187,7 +189,7 @@ const handlePageSizeChange = (event: Event) => {
 
   currentPage.value = 1
   pageSize.value = newPageSize
-}
+} 
 
 watch(
   currentQueryKey,

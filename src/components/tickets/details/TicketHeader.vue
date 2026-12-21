@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { ref, watch, onBeforeUnmount, computed } from 'vue'
 import type { Ticket } from '@/types/ticket'
 import { Button } from '@/components/ui'
+import { MAX_TICKET_SUBJECT_LENGTH, MIN_TICKET_SUBJECT_LENGTH } from '@/constants/ticket'
 import { Check, X } from 'lucide-vue-next'
 
 const props = defineProps<{
@@ -18,6 +19,16 @@ const areActionsVisible = ref(true)
 const editedSubject = ref(props.ticket.subject)
 const subjectInput = ref<HTMLInputElement | null>(null)
 const subjectSection = ref<HTMLElement | null>(null)
+
+const subjectValidationMessage = computed(() => {
+  if (editedSubject.value.trim().length < MIN_TICKET_SUBJECT_LENGTH) {
+    return `Subject must be at least ${MIN_TICKET_SUBJECT_LENGTH} characters`
+  }
+  if (editedSubject.value.length > MAX_TICKET_SUBJECT_LENGTH) {
+    return `Subject cannot exceed ${MAX_TICKET_SUBJECT_LENGTH} characters.`
+  }
+  return null
+})
 
 watch(
   () => props.ticket.subject,
@@ -61,11 +72,9 @@ const cancelEditing = () => {
 }
 
 const saveSubject = () => {
-  if (props.isSaving) return
+  if (props.isSaving || subjectValidationMessage.value) return
 
   const subject = editedSubject.value.trim()
-
-  if (subject.length < 5) return
 
   if (subject === props.ticket.subject) {
     isEditing.value = false
@@ -83,17 +92,30 @@ const saveSubject = () => {
       <Transition name="subject-mode" mode="out-in" @enter="focusSubjectInput">
         <!-- Inline editable subject -->
         <div v-if="isEditing" key="editing">
-          <input
-            ref="subjectInput"
-            v-model="editedSubject"
-            maxlength="150"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 leading-6 font-semibold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            placeholder="Enter ticket subject"
-            @focus="areActionsVisible = true"
-            @pointerdown="areActionsVisible = true"
-            @keydown.enter.prevent="saveSubject"
-            @keydown.esc="cancelEditing"
-          />
+          <div class="relative">
+            <input
+              ref="subjectInput"
+              v-model="editedSubject"
+              :aria-invalid="Boolean(subjectValidationMessage)"
+              class="w-full rounded-md border border-input bg-background px-3 py-2 pr-20 leading-6 font-semibold tracking-tight text-foreground outline-none placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="Enter ticket subject"
+              @focus="areActionsVisible = true"
+              @pointerdown="areActionsVisible = true"
+              @keydown.enter.prevent="saveSubject"
+              @keydown.esc="cancelEditing"
+            />
+            <span
+              class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground"
+              :aria-label="`${editedSubject.length} of ${MAX_TICKET_SUBJECT_LENGTH} characters`"
+              aria-live="polite"
+            >
+              {{ editedSubject.length }}/{{ MAX_TICKET_SUBJECT_LENGTH }}
+            </span>
+          </div>
+
+          <p v-if="subjectValidationMessage" class="mt-1 text-xs text-destructive" role="alert">
+            {{ subjectValidationMessage }}
+          </p>
 
           <Transition name="subject-actions">
             <div
@@ -104,7 +126,7 @@ const saveSubject = () => {
                 size="icon"
                 class="h-8 w-8"
                 title="Save subject"
-                :disabled="props.isSaving || editedSubject.trim().length < 5"
+                :disabled="props.isSaving || Boolean(subjectValidationMessage)"
                 @click="saveSubject"
               >
                 <Check v-if="!isSaving" />

@@ -4,7 +4,12 @@ import { ref, computed } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import { required, helpers } from '@vuelidate/validators'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
-import { MAX_TICKET_DESCRIPTION_LENGTH, MIN_TICKET_DESCRIPTION_LENGTH } from '@/constants/ticket'
+import {
+  MAX_TICKET_DESCRIPTION_LENGTH,
+  MAX_TICKET_SUBJECT_LENGTH,
+  MIN_TICKET_DESCRIPTION_LENGTH,
+  MIN_TICKET_SUBJECT_LENGTH,
+} from '@/constants/ticket'
 import { getPlainText, hasMeaningfulText } from '@/utils/textChecker'
 import { toast } from 'vue-sonner'
 
@@ -37,8 +42,12 @@ export function useCreateTicket(
         (value: string) => value.trim().length > 0,
       ),
       minLength: helpers.withMessage(
-        'Subject must be at least 5 characters',
-        (value: string) => value.trim().length >= 5,
+        `Subject must be at least ${MIN_TICKET_SUBJECT_LENGTH} characters`,
+        (value: string) => value.trim().length >= MIN_TICKET_SUBJECT_LENGTH,
+      ),
+      maxLength: helpers.withMessage(
+        `Subject cannot exceed ${MAX_TICKET_SUBJECT_LENGTH} characters.`,
+        (value: string) => value.length <= MAX_TICKET_SUBJECT_LENGTH,
       ),
     },
     description: {
@@ -46,11 +55,11 @@ export function useCreateTicket(
         hasMeaningfulText(value),
       ),
       minLength: helpers.withMessage(
-        'Description must contain at least 10 characters.',
+        `Description must contain at least ${MIN_TICKET_DESCRIPTION_LENGTH} characters.`,
         (value: string) => getPlainText(value).trim().length >= MIN_TICKET_DESCRIPTION_LENGTH,
       ),
       maxLength: helpers.withMessage(
-        'Description cannot exceed 5000 characters.',
+        `Description cannot exceed ${MAX_TICKET_DESCRIPTION_LENGTH} characters.`,
         (value: string) => getPlainText(value).length <= MAX_TICKET_DESCRIPTION_LENGTH,
       ),
     },

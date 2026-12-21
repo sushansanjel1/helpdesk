@@ -1,3 +1,5 @@
+import type { ErrorObject } from '@vuelidate/core'
+
 export type TicketRow = {
   id: number
   public_id: string
@@ -80,3 +82,19 @@ export type PaginatedTickets = {
 
 // View selection
 export type ViewMode = 'kanban' | 'table'
+
+//validation CreateTicketForm.vue
+type ValidationField = {
+  $error: boolean
+  $errors: ErrorObject[]
+  $touch: () => void
+}
+
+export type TicketFormValidation = {
+  $invalid: boolean
+  subject: ValidationField
+  description: ValidationField
+  category: ValidationField
+  priority: ValidationField
+  type: ValidationField
+}
