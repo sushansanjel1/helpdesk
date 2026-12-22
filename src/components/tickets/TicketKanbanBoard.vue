@@ -89,12 +89,16 @@ const handleDragEnd = async (event: DraggableEvent) => {
   }
 
   // Ignore drops into the same column
+  // if (originalTicket.status === destinationStatus) {
+  //   await nextTick()
+  //   syncColumns(props.tickets)
+  //   return
+  // }
+
+  // Preserve the locally rearranged order when dropping within the same column
   if (originalTicket.status === destinationStatus) {
-    await nextTick()
-    syncColumns(props.tickets)
     return
   }
-
   // Validate the transition using the shared status utility
   const isAllowed = getAvailableStatusActions(originalTicket.status).some(
     (action) => action.status === destinationStatus,
@@ -173,7 +177,7 @@ const handleDragEnd = async (event: DraggableEvent) => {
               :group="{ name: 'helpdesk-tickets' }"
               :data-status="column.status"
               :disabled="isUpdating"
-              :sort="false"
+              :sort="true"
               :animation="200"
               draggable=".kanban-ticket"
               :empty-insert-threshold="80"
