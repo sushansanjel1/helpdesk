@@ -47,6 +47,20 @@ const { isDeletingTicket, softDeleteTickets } = useTicketSoftDelete()
 
 const { exportAllTickets, isExporting } = useTicketExport()
 
+const handleKanbanStatusUpdate = async (
+  id: number,
+  status: Ticket['status'],
+): Promise<Ticket | null> => {
+  const updatedTicket = await updateTicketStatus(id, status)
+
+  if (!updatedTicket) return null
+
+  // Update the shared reactive ticket collection
+  tickets.value = tickets.value.map((ticket) => (ticket.id === id ? updatedTicket : ticket))
+
+  return updatedTicket
+}
+
 const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 
 // Customers always use the table.
@@ -189,7 +203,7 @@ const handlePageSizeChange = (event: Event) => {
 
   currentPage.value = 1
   pageSize.value = newPageSize
-} 
+}
 
 watch(
   currentQueryKey,
@@ -298,7 +312,7 @@ onBeforeUnmount(() => {
       <TicketKanbanBoard
         v-else-if="activeView === 'kanban'"
         :tickets="tickets"
-        :update-ticket-status="updateTicketStatus"
+        :update-ticket-status="handleKanbanStatusUpdate"
       />
 
       <!-- Table View Loading Skeleton -->
