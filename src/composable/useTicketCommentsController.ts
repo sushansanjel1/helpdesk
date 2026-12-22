@@ -33,7 +33,6 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
 
   const draft = ref('')
   const draftImages = ref<File[]>([])
-  const isEditorExpanded = ref(true)
   const editingCommentId = ref<string | null>(null)
   const editDraft = ref('')
   const editImages = ref<File[]>([])
@@ -45,16 +44,6 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
   const attachmentDialogFiles = ref<File[]>([])
   const isDeleteConfirmationOpen = ref(false)
   const commentPendingDelete = ref<TicketComment | null>(null)
-
-  watch(isEditorExpanded, (expanded) => {
-    if (!expanded) {
-      draftImages.value = []
-      if (attachmentDialogTarget.value?.type === 'comment') {
-        attachmentDialogTarget.value = null
-        attachmentDialogFiles.value = []
-      }
-    }
-  })
 
   const isAttachmentDialogOpen = computed({
     get: () => attachmentDialogTarget.value !== null,
@@ -172,13 +161,6 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
     if (target?.type !== 'edit') return MAX_COMMENT_IMAGE_ATTACHMENTS
 
     return Math.max(0, MAX_COMMENT_IMAGE_ATTACHMENTS - attachmentsFor(target.commentId).length)
-  })
-
-  const attachmentDialogExistingImageUrls = computed(() => {
-    const target = attachmentDialogTarget.value
-    if (target?.type !== 'edit') return []
-
-    return attachmentsFor(target.commentId).map(({ signedUrl }) => signedUrl)
   })
 
   const removeAttachment = async (attachment: CommentAttachment): Promise<boolean> => {
@@ -364,7 +346,6 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
 
       draft.value = ''
       draftImages.value = []
-      isEditorExpanded.value = false
       await uploadImagesAfterCreation(comment, files, 'Comment added.')
     } finally {
       isCommentSubmissionProcessing.value = false
@@ -385,7 +366,6 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
     attachmentErrorMessage,
     draft,
     draftImages,
-    isEditorExpanded,
     editingCommentId,
     editDraft,
     editImages,
@@ -399,7 +379,6 @@ export function useTicketCommentsController(ticketId: Ref<number>) {
     isAttachmentDialogOpen,
     attachmentDialogTitle,
     attachmentDialogMaxFiles,
-    attachmentDialogExistingImageUrls,
     currentUserId,
     canSubmit,
     canSaveEdit,

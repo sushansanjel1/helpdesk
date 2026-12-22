@@ -7,6 +7,7 @@ import AttachmentDeleteDialog from '@/components/tickets/AttachmentDeleteDialog.
 import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
 import ImagePreviewLightbox from '@/components/lib/ImagePreviewLightbox.vue'
 import type { TicketAttachment } from '@/services/ticketAttachmentService'
+import { getFileNameWithoutExtension } from '@/utils/fileName'
 
 const props = defineProps<{
   attachments: TicketAttachment[]
@@ -23,7 +24,6 @@ const isDialogOpen = ref(false)
 const isDeleteConfirmationOpen = ref(false)
 const attachmentPendingDelete = ref<TicketAttachment | null>(null)
 const selectedPreview = ref<TicketAttachment | null>(null)
-const existingImageUrls = computed(() => props.attachments.map(({ signedUrl }) => signedUrl))
 const remainingImageSlots = computed(() =>
   Math.max(0, MAX_TICKET_IMAGE_ATTACHMENTS - props.attachments.length),
 )
@@ -100,6 +100,7 @@ function uploadFiles() {
       <Button size="sm" variant="outline" :disabled="!canAddImage" @click="isDialogOpen = true">
         Add images
       </Button>
+
     </div>
 
     <ImageUploadDialog
@@ -109,7 +110,6 @@ function uploadFiles() {
       description="Select multiple images to upload them together."
       :multiple="true"
       :max-files="remainingImageSlots"
-      :existing-image-urls="existingImageUrls"
       :disabled="!canAddImage"
       :is-processing="isUploading"
       confirm-label="Upload images"
@@ -133,14 +133,14 @@ function uploadFiles() {
       >
         <button
           type="button"
-          :aria-label="`Preview ${attachment.file_name}`"
-          :title="attachment.file_name"
+          :aria-label="`Preview ${getFileNameWithoutExtension(attachment.file_name)}`"
+          :title="getFileNameWithoutExtension(attachment.file_name)"
           class="block w-full cursor-zoom-in text-left"
           @click="selectedPreview = attachment"
         >
           <img
             :src="attachment.signedUrl"
-            :alt="attachment.file_name"
+            :alt="getFileNameWithoutExtension(attachment.file_name)"
             class="h-40 w-full object-cover"
           />
         </button>
@@ -149,15 +149,15 @@ function uploadFiles() {
           :href="attachment.signedUrl"
           target="_blank"
           rel="noopener noreferrer"
-          :title="attachment.file_name"
+          :title="getFileNameWithoutExtension(attachment.file_name)"
           class="block truncate px-3 py-2 text-xs text-muted-foreground"
         >
-          {{ attachment.file_name }}
+          {{ getFileNameWithoutExtension(attachment.file_name) }}
         </a>
 
         <button
           type="button"
-          :aria-label="`Download ${attachment.file_name}`"
+          :aria-label="`Download ${getFileNameWithoutExtension(attachment.file_name)}`"
           :title="
             props.downloadingAttachmentIds.has(attachment.id)
               ? 'Downloading image...'
@@ -178,7 +178,7 @@ function uploadFiles() {
         <button
           v-if="currentUserId === attachment.uploaded_by"
           type="button"
-          :aria-label="`Remove ${attachment.file_name}`"
+          :aria-label="`Remove ${getFileNameWithoutExtension(attachment.file_name)}`"
           :title="deletingAttachmentId === attachment.id ? 'Removing image...' : 'Remove image'"
           :disabled="deletingAttachmentId !== null"
           class="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white opacity-100 transition hover:bg-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
@@ -192,13 +192,21 @@ function uploadFiles() {
     <ImagePreviewLightbox
       :open="selectedPreview !== null"
       :src="selectedPreview?.signedUrl ?? ''"
-      :alt="selectedPreview?.file_name ?? 'Ticket image'"
+      :alt="
+        selectedPreview
+          ? getFileNameWithoutExtension(selectedPreview.file_name)
+          : 'Ticket image'
+      "
       @close="selectedPreview = null"
     />
 
     <AttachmentDeleteDialog
       v-model:open="isDeleteConfirmationOpen"
-      :file-name="attachmentPendingDelete?.file_name ?? null"
+      :file-name="
+        attachmentPendingDelete
+          ? getFileNameWithoutExtension(attachmentPendingDelete.file_name)
+          : null
+      "
       context-description="this ticket"
       :is-deleting="deletingAttachmentId !== null"
       @confirm="confirmDelete"

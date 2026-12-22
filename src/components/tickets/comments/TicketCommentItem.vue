@@ -121,31 +121,33 @@ const authorInitial = computed(() => props.authorName.charAt(0).toUpperCase() ||
       </div>
 
       <div v-if="props.isEditing" class="space-y-3">
-        <TiptapRichTextEditor
-          v-model:content="editDraft"
-          placeholder="Edit your comment..."
-          editor-class="min-h-24"
-          :disabled="props.isSaving || props.isBusy"
-          auto-focus
-        >
-          <template #toolbar-end>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              :disabled="props.isBusy"
-              @mousedown.prevent
-              @click="emit('addAttachments')"
-            >
-              <Paperclip aria-hidden="true" />
-              Add attachments
-              <span v-if="props.editImageCount">{{ props.editImageCount }}/5</span>
-            </Button>
-          </template>
-          <template #attachments>
-            <UIImagePreview v-model="editImages" multiple :disabled="props.isBusy" />
-          </template>
-        </TiptapRichTextEditor>
+        <div class="overflow-hidden rounded-xl border border-input bg-background">
+          <TiptapRichTextEditor
+            v-model:content="editDraft"
+            placeholder="Edit your comment..."
+            editor-class="min-h-24"
+            :disabled="props.isSaving || props.isBusy"
+            auto-focus
+          >
+            <template #toolbar-end>
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                :disabled="props.isBusy"
+                @mousedown.prevent
+                @click="emit('addAttachments')"
+              >
+                <Paperclip aria-hidden="true" />
+                Add attachments
+                <span v-if="props.editImageCount">{{ props.editImageCount }}/5</span>
+              </Button>
+            </template>
+            <template #attachments>
+              <UIImagePreview v-model="editImages" multiple :disabled="props.isBusy" />
+            </template>
+          </TiptapRichTextEditor>
+        </div>
 
         <div class="flex justify-end gap-2">
           <Button size="sm" variant="outline" :disabled="props.isBusy" @click="emit('cancelEdit')">
@@ -181,6 +183,16 @@ const authorInitial = computed(() => props.authorName.charAt(0).toUpperCase() ||
 </template>
 
 <style scoped>
+.comment-content {
+  overflow-wrap: anywhere;
+}
+
+.comment-content :deep(pre) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .comment-timestamp :deep(time) {
   cursor: pointer;
 }

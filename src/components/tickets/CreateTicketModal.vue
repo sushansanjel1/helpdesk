@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, nextTick, watch } from 'vue'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
-import { useCreateTicket } from '@/composable/ticket/useCreateTickets.ts'
+import { useCreateTicket } from '@/composable/ticket/useCreateTicketForm.ts'
 import {
   Button,
   Dialog,
@@ -19,24 +19,21 @@ const props = defineProps<{
 }>()
 
 // Form state, validation, and submission logic
-const {
-  subject,
-  description,
-  category,
-  priority,
-  type,
-  isSaving,
-  v$,
-  createTicket,
-  resetValidation,
-} = useCreateTicket(props.saveTicket)
+const { ticket, isSaving, v$, createTicket, resetValidation, resetForm } = useCreateTicket(
+  props.saveTicket,
+)
 
+const { category, description, priority, subject, type } = ticket
 // Image upload state
 const images = ref<File[]>([])
 
 // Dialog state
 const isDialogOpen = ref(false)
 
+const handleCancel = () => {
+  isDialogOpen.value = false
+  resetForm()
+}
 // Handle successful ticket creation
 async function handleCreateTicket() {
   const isCreated = await createTicket(images.value)
@@ -72,9 +69,9 @@ watch(isDialogOpen, (newValue) => {
     </DialogTrigger>
 
     <DialogContent
-      class="max-h-[90vh] overflow-y-auto border-slate-200 bg-white p-6 sm:max-w-2xl sm:p-8"
+      class="flex h-[min(90vh,48rem)] max-h-[90vh] flex-col overflow-hidden rounded-xl border-slate-200 bg-white p-6 shadow-xl sm:max-w-5xl sm:p-8"
     >
-      <DialogHeader class="space-y-2">
+      <DialogHeader class="shrink-0 space-y-2 border-b border-slate-100 pb-4">
         <DialogTitle class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
           Create a new ticket
         </DialogTitle>
@@ -84,7 +81,7 @@ watch(isDialogOpen, (newValue) => {
         </DialogDescription>
       </DialogHeader>
 
-      <div class="mt-4">
+      <div class="min-h-0 flex-1">
         <CreateTicketForm
           :subject="subject"
           @update:subject="subject = $event"
@@ -101,7 +98,7 @@ watch(isDialogOpen, (newValue) => {
           :is-saving="isSaving"
           :v$="v$"
           @submit="handleCreateTicket"
-          @cancel="isDialogOpen = false"
+          @cancel="handleCancel"
         />
       </div>
     </DialogContent>

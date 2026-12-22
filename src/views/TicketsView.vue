@@ -15,34 +15,37 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui'
-import { useTickets } from '@/composable/ticket/useTickets'
+import { useTicketMutations, useTicketQueries, useTicketSoftDelete } from '@/composable'
+import { useTicketExport } from '@/composable/useTicketExport'
 import { useAuthStore } from '@/stores/auth'
-import type { CreateTicketInput, Ticket, TicketQueryParams } from '@/types/ticket'
+import type { CreateTicketInput, Ticket, TicketQueryParams, ViewMode } from '@/types/ticket'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+
 // Stores and composables
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+const { addTicket, updateTicketStatus } = useTicketMutations()
+
 const {
-  tickets,
-  addTicket,
+  refreshCurrentQuery,
   fetchTickets,
   fetchAllMatchingTickets,
-  updateTicketStatus,
-  softDeleteTickets,
   isFetching,
-  isDeletingTicket,
   currentPage,
   pageSize,
   totalPages,
   totalCount,
   allTicketsCount,
-} = useTickets()
+  tickets,
+  cancelFetch,
+} = useTicketQueries()
 
-// View selection
-type ViewMode = 'kanban' | 'table'
+const { isDeletingTicket, softDeleteTickets } = useTicketSoftDelete()
+
+const { exportAllTickets, isExporting } = useTicketExport()
 
 const viewMode = computed<ViewMode>(() => (route.query.view === 'table' ? 'table' : 'kanban'))
 
@@ -64,6 +67,13 @@ const canDeleteTicket = (ticket: Ticket) => {
   )
 }
 
+const handleBulkDelete = async (ticketIds: number[]) => {
+  const deleted = await softDeleteTickets(ticketIds)
+
+  if (!deleted) return
+
+  await refreshCurrentQuery()
+}
 const setViewMode = (mode: ViewMode) => {
   if (!authStore.canManageTickets || mode === viewMode.value) return
 
@@ -90,7 +100,9 @@ const handleSaveTicket = async (
   ticket: CreateTicketInput,
   images: File[],
 ): Promise<Ticket | null> => {
-  return await addTicket(ticket, images)
+  const created = await addTicket(ticket, images)
+  if (created) await refreshCurrentQuery()
+  return created
 }
 
 // Receive filter changes
@@ -119,7 +131,7 @@ const handleFilterChange = (filters: {
     searchDebounceTimer = setTimeout(() => {
       searchDebounceTimer = undefined
       debouncedSearchQuery.value = searchQuery.value
-    }, 450)
+    }, 300)
   }
 
   if (statusChanged) {
@@ -177,7 +189,7 @@ const handlePageSizeChange = (event: Event) => {
 
   currentPage.value = 1
   pageSize.value = newPageSize
-}
+} 
 
 watch(
   currentQueryKey,
@@ -202,6 +214,8 @@ onBeforeUnmount(() => {
   if (searchDebounceTimer !== undefined) {
     clearTimeout(searchDebounceTimer)
   }
+
+  cancelFetch()
 })
 </script>
 
@@ -210,7 +224,7 @@ onBeforeUnmount(() => {
     <div class="mx-auto max-w-7xl space-y-8">
       <!-- Page Header -->
       <header
-        class="sticky top-0 z-20 flex flex-col gap-4 bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+        class="sticky top-25 z-20 flex flex-col gap-4 bg-white/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:top-9"
       >
         <div class="space-y-1">
           <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Tickets</h1>
@@ -304,7 +318,10 @@ onBeforeUnmount(() => {
           show-bulk-actions
           :is-deleting-selected="isDeletingTicket"
           :can-delete-ticket="canDeleteTicket"
-          @bulk-delete="softDeleteTickets"
+          @bulk-delete="handleBulkDelete"
+          :show-export-button="true"
+          :is-exporting="isExporting"
+          @export-all="exportAllTickets"
         />
 
         <div

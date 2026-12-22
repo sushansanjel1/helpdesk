@@ -2,13 +2,15 @@
 import { computed, ref, toRef } from 'vue'
 import { Paperclip } from 'lucide-vue-next'
 import { Button } from '@/components/ui'
+import ImageUploadDialog from '@/components/lib/ImageUploadDialog.vue'
+import { MAX_COMMENT_IMAGE_ATTACHMENTS } from '@/constants/attachment'
 import { useTicketCommentsController } from '@/composable/useTicketCommentsController'
 import type { CommentAttachment } from '@/types/comment'
-import CommentAttachmentDialog from './CommentAttachmentDialog.vue'
 import CommentDeleteDialog from './CommentDeleteDialog.vue'
 import CommentEditor from './CommentEditor.vue'
 import TicketCommentThread from './TicketCommentThread.vue'
 import AttachmentDeleteDialog from '@/components/tickets/AttachmentDeleteDialog.vue'
+import { getFileNameWithoutExtension } from '@/utils/fileName'
 
 const props = defineProps<{
   ticketId: number
@@ -30,7 +32,6 @@ const {
   attachmentErrorMessage,
   draft,
   draftImages,
-  isEditorExpanded,
   editingCommentId,
   editDraft,
   editImages,
@@ -44,7 +45,6 @@ const {
   isAttachmentDialogOpen,
   attachmentDialogTitle,
   attachmentDialogMaxFiles,
-  attachmentDialogExistingImageUrls,
   currentUserId,
   canSaveEdit,
   canSubmitReply,
@@ -168,13 +168,11 @@ const threadState = computed(() => ({
     <CommentEditor
       v-model:content="draft"
       v-model:attachments="draftImages"
-      v-model:expanded="isEditorExpanded"
       :is-submitting="isCommentSubmissionProcessing || isSubmitting"
       @submit="submitComment"
     >
       <template #toolbar-end>
         <Button
-          v-if="isEditorExpanded"
           type="button"
           size="xs"
           variant="ghost"
@@ -189,13 +187,16 @@ const threadState = computed(() => ({
       </template>
     </CommentEditor>
 
-    <CommentAttachmentDialog
+    <ImageUploadDialog
       v-model:open="isAttachmentDialogOpen"
       v-model:files="attachmentDialogFiles"
       :title="attachmentDialogTitle"
+      accept="image/jpeg, image/png, image/webp, image/gif"
+      :max-size="5"
       :max-files="attachmentDialogMaxFiles"
-      :existing-image-urls="attachmentDialogExistingImageUrls"
       :disabled="isCommentSubmissionProcessing || isSubmitting"
+      confirm-label="Done"
+      :empty-message="`This comment already has the maximum of ${MAX_COMMENT_IMAGE_ATTACHMENTS} images.`"
       @cancel="cancelAttachmentDialog"
       @confirm="saveAttachmentDialog"
     />
@@ -210,7 +211,11 @@ const threadState = computed(() => ({
 
     <AttachmentDeleteDialog
       v-model:open="isAttachmentDeleteDialogOpen"
-      :file-name="pendingAttachmentDelete?.fileName ?? null"
+      :file-name="
+        pendingAttachmentDelete
+          ? getFileNameWithoutExtension(pendingAttachmentDelete.fileName)
+          : null
+      "
       context-description="this comment or reply"
       :is-deleting="isDeletingAttachmentId !== null"
       @confirm="confirmAttachmentDelete"

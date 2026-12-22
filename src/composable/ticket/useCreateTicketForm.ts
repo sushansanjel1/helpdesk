@@ -1,18 +1,34 @@
+//Handles the ticket creation form: validation, form state, sumission, and reset.
+
 import { ref, computed } from 'vue'
 import { useVuelidate } from '@vuelidate/core'
 import { required, helpers } from '@vuelidate/validators'
 import type { CreateTicketInput, Ticket } from '@/types/ticket'
-import { hasMeaningfulText } from '@/utils/textChecker'
+import {
+  MAX_TICKET_DESCRIPTION_LENGTH,
+  MAX_TICKET_SUBJECT_LENGTH,
+  MIN_TICKET_DESCRIPTION_LENGTH,
+  MIN_TICKET_SUBJECT_LENGTH,
+} from '@/constants/ticket'
+import { getPlainText, hasMeaningfulText } from '@/utils/textChecker'
+import { toast } from 'vue-sonner'
 
 export function useCreateTicket(
   saveTicket: (ticket: CreateTicketInput, images: File[]) => Promise<Ticket | null>,
 ) {
   // Form state
-  const subject = ref('')
-  const description = ref('')
-  const category = ref('')
-  const priority = ref('')
-  const type = ref('')
+  const ticket = {
+    subject: ref(''),
+    description: ref(''),
+    category: ref(''),
+    priority: ref(''),
+    type: ref(''),
+  }
+  // const subject = ref('')
+  // const description = ref('')
+  // const category = ref('')
+  // const priority = ref('')
+  // const type = ref('')
 
   // Loading state
   const isSaving = ref(false)
@@ -25,13 +41,25 @@ export function useCreateTicket(
         (value: string) => value.trim().length > 0,
       ),
       minLength: helpers.withMessage(
-        'Subject must be at least 5 characters',
-        (value: string) => value.trim().length >= 5,
+        `Subject must be at least ${MIN_TICKET_SUBJECT_LENGTH} characters`,
+        (value: string) => value.trim().length >= MIN_TICKET_SUBJECT_LENGTH,
+      ),
+      maxLength: helpers.withMessage(
+        `Subject cannot exceed ${MAX_TICKET_SUBJECT_LENGTH} characters.`,
+        (value: string) => value.length <= MAX_TICKET_SUBJECT_LENGTH,
       ),
     },
     description: {
       required: helpers.withMessage('Please enter a description.', (value: string) =>
         hasMeaningfulText(value),
+      ),
+      minLength: helpers.withMessage(
+        `Description must contain at least ${MIN_TICKET_DESCRIPTION_LENGTH} characters.`,
+        (value: string) => getPlainText(value).trim().length >= MIN_TICKET_DESCRIPTION_LENGTH,
+      ),
+      maxLength: helpers.withMessage(
+        `Description cannot exceed ${MAX_TICKET_DESCRIPTION_LENGTH} characters.`,
+        (value: string) => getPlainText(value).length <= MAX_TICKET_DESCRIPTION_LENGTH,
       ),
     },
     category: {
@@ -46,21 +74,15 @@ export function useCreateTicket(
   }))
 
   // Vuelidate instance
-  const v$ = useVuelidate(rules, {
-    subject,
-    description,
-    category,
-    priority,
-    type,
-  })
+  const v$ = useVuelidate(rules, ticket)
 
   // Reset form values and validation
   function resetForm() {
-    subject.value = ''
-    description.value = ''
-    category.value = ''
-    priority.value = ''
-    type.value = ''
+    ticket.subject.value = ''
+    ticket.description.value = ''
+    ticket.category.value = ''
+    ticket.priority.value = ''
+    ticket.type.value = ''
 
     v$.value.$reset()
   }
@@ -81,11 +103,11 @@ export function useCreateTicket(
 
     try {
       const newTicket: CreateTicketInput = {
-        subject: subject.value.trim(),
-        description: description.value.trim(),
-        category: category.value,
-        priority: priority.value,
-        type: type.value,
+        subject: ticket.subject.value.trim(),
+        description: ticket.description.value.trim(),
+        category: ticket.category.value,
+        priority: ticket.priority.value,
+        type: ticket.type.value,
       }
 
       const savedTicket = await saveTicket(newTicket, images)
@@ -95,8 +117,8 @@ export function useCreateTicket(
       resetForm()
 
       return true
-    } catch (error) {
-      console.error('Failed to create ticket:', error)
+    } catch {
+      toast.error('Failed to create ticket.')
       return false
     } finally {
       isSaving.value = false
@@ -104,11 +126,7 @@ export function useCreateTicket(
   }
 
   return {
-    subject,
-    description,
-    category,
-    priority,
-    type,
+    ticket,
     isSaving,
     v$,
     createTicket,

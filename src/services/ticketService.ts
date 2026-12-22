@@ -10,6 +10,7 @@ import type {
 // Convert a database ticket into our frontend Ticket type
 const mapTicket = (ticket: TicketRow): Ticket => ({
   id: Number(ticket.id),
+  publicId: ticket.public_id,
   subject: ticket.subject,
   description: ticket.description,
   category: ticket.category,
@@ -25,27 +26,38 @@ const mapTicket = (ticket: TicketRow): Ticket => ({
 })
 
 const ticketColumns =
-  'id, subject, description, category, priority, type, status, assignee, assignee_id, created_at, updated_at, deleted_at, user_id'
+  'id, public_id, subject, description, category, priority, type, status, assignee, assignee_id, created_at, updated_at, deleted_at, user_id'
 
 export const ticketService = {
   // Fetch tickets visible to the current user
-  async getAll(params: TicketQueryParams): Promise<PaginatedTickets> {
+  async getAll(
+    params: TicketQueryParams,
+    options: { includeAllTicketsCount?: boolean; signal?: AbortSignal } = {},
+  ): Promise<PaginatedTickets> {
     const { searchQuery, selectedStatus, selectedPriority, page, pageSize, sortOrder } = params
+
+    const { signal } = options
 
     const from = (page - 1) * pageSize
     const to = from + pageSize - 1
 
+    const shouldFetchAllTicketsCount = options.includeAllTicketsCount !== false
+
     // Fetch the total number of accessible tickets, ignoring filters.
-    const totalCountQuery = supabase
-      .from('tickets')
-      .select('id', { count: 'exact', head: true })
-      .is('deleted_at', null)
+    const totalCountQuery = shouldFetchAllTicketsCount
+      ? supabase
+          .from('tickets')
+          .select('id', { count: 'exact', head: true })
+          .is('deleted_at', null)
+          .abortSignal(signal!)
+      : null
 
     // Build the filtered and paginated ticket query.
     let query = supabase
       .from('tickets')
       .select(ticketColumns, { count: 'exact' })
       .is('deleted_at', null)
+      .abortSignal(signal!)
 
     if (searchQuery.trim()) {
       const search = searchQuery.trim().replace(/[\\%_]/g, '\\$&')
@@ -67,18 +79,21 @@ export const ticketService = {
 
     query = query.order('created_at', { ascending: sortOrder === 'oldest' }).range(from, to)
 
-    const [ticketsResult, totalResult] = await Promise.all([query, totalCountQuery])
+    const [ticketsResult, totalResult] = await Promise.all([
+      query,
+      totalCountQuery ?? Promise.resolve(null),
+    ])
 
     if (ticketsResult.error) {
       throw new Error(`Failed to fetch tickets: ${ticketsResult.error.message}`)
     }
 
-    if (totalResult.error) {
+    if (totalResult?.error) {
       throw new Error(`Failed to count tickets: ${totalResult.error.message}`)
     }
 
     const totalCount = ticketsResult.count ?? 0
-    const allTicketsCount = totalResult.count ?? 0
+    const allTicketsCount = totalResult ? (totalResult.count ?? 0) : totalCount
 
     return {
       tickets: (ticketsResult.data ?? []).map(mapTicket),
@@ -88,6 +103,26 @@ export const ticketService = {
       pageSize,
       totalPages: Math.ceil(totalCount / pageSize),
     }
+  },
+
+  // Fetch a single active ticket using its public UUID
+  async getByPublicId(publicId: string): Promise<Ticket> {
+    const { data, error } = await supabase
+      .from('tickets')
+      .select(ticketColumns)
+      .eq('public_id', publicId)
+      .is('deleted_at', null)
+      .maybeSingle()
+
+    if (error) {
+      throw new Error(`Failed to fetch ticket: ${error.message}`)
+    }
+
+    if (!data) {
+      throw new Error('Ticket not found or you do not have permission to view it.')
+    }
+
+    return mapTicket(data)
   },
 
   // Fetch deleted tickets visible to the current user.

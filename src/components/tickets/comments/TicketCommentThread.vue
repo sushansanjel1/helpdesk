@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { LoaderCircle, Paperclip } from 'lucide-vue-next'
 import UIImagePreview from '@/components/lib/UIImagePreview.vue'
 import { Button } from '@/components/ui'
+import { MAX_COMMENT_LENGTH } from '@/constants/comment'
 import type { CommentAttachment, CommentThreadState, TicketComment } from '@/types/comment'
 import TiptapRichTextEditor from '../TiptapRichTextEditor.vue'
 import TicketCommentItem from './TicketCommentItem.vue'
@@ -19,6 +20,7 @@ const editDraft = defineModel<string>('editDraft', { default: '' })
 const editImages = defineModel<File[]>('editImages', { default: () => [] })
 const replyDraft = defineModel<string>('replyDraft', { default: '' })
 const replyImages = defineModel<File[]>('replyImages', { default: () => [] })
+const replyCharacterCount = ref(0)
 
 const emit = defineEmits<{
   edit: [comment: TicketComment]
@@ -81,31 +83,35 @@ const isBusy = computed(
       v-if="props.state.replyingToCommentId === props.comment.id"
       class="ml-6 space-y-3 sm:ml-10"
     >
-      <TiptapRichTextEditor
-        v-model:content="replyDraft"
-        placeholder="Write a reply..."
-        editor-class="min-h-24"
-        :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
-        auto-focus
-      >
-        <template #toolbar-end>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
-            @mousedown.prevent
-            @click="emit('addReplyAttachments')"
-          >
-            <Paperclip aria-hidden="true" />
-            Add attachments
-            <span v-if="props.state.replyImageCount">{{ props.state.replyImageCount }}/5</span>
-          </Button>
-        </template>
-        <template #attachments>
-          <UIImagePreview v-model="replyImages" multiple :disabled="isBusy" />
-        </template>
-      </TiptapRichTextEditor>
+      <div class="overflow-hidden rounded-xl border border-input bg-background">
+        <TiptapRichTextEditor
+          v-model:content="replyDraft"
+          placeholder="Write a reply..."
+          :max-length="MAX_COMMENT_LENGTH"
+          editor-class="min-h-24"
+          :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
+          auto-focus
+          @character-count="replyCharacterCount = $event"
+        >
+          <template #toolbar-end>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              :disabled="props.state.isCommentSubmissionProcessing || props.state.isSubmitting"
+              @mousedown.prevent
+              @click="emit('addReplyAttachments')"
+            >
+              <Paperclip aria-hidden="true" />
+              Add attachments
+              <span v-if="props.state.replyImageCount">{{ props.state.replyImageCount }}/5</span>
+            </Button>
+          </template>
+          <template #attachments>
+            <UIImagePreview v-model="replyImages" multiple :disabled="isBusy" />
+          </template>
+        </TiptapRichTextEditor>
+      </div>
 
       <div class="flex justify-end gap-2">
         <Button
@@ -123,6 +129,7 @@ const isBusy = computed(
             props.state.isCommentSubmissionProcessing ||
             props.state.isUpdatingCommentId !== null ||
             props.state.isDeletingCommentId !== null ||
+            replyCharacterCount >= MAX_COMMENT_LENGTH ||
             !props.state.canSubmitReply
           "
           @click="emit('submitReply', props.comment.id)"

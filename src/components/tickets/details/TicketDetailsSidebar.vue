@@ -120,58 +120,62 @@ function handleAssignmentSelection(value: unknown) {
 <template>
   <aside class="space-y-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
     <!-- Status section -->
-    <section
-      class="flex min-h-14 items-center rounded-lg p-3"
-      :class="statusPanelStyles[ticket.status]"
-    >
-      <Select
-        v-if="canManageTickets && availableActions.length"
-        :model-value="ticket.status"
-        :disabled="isUpdating"
-        @update:model-value="handleStatusChange"
-      >
-        <SelectTrigger
-          :class="[
-            'w-fit min-w-36 border px-3 py-1.5 text-sm font-medium capitalize transition-colors',
-            statusStyles[ticket.status],
-            statusHoverStyles[ticket.status],
-          ]"
-          :aria-label="isUpdating ? 'Updating status' : 'Ticket status'"
-        >
-          <SelectValue :placeholder="statusLabel(ticket.status)" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem :value="ticket.status" disabled>
-            <span
-              class="rounded-sm px-2 py-0.5 text-xs font-medium capitalize"
-              :class="statusStyles[ticket.status]"
-            >
-              {{ statusLabel(ticket.status) }}
-            </span>
-          </SelectItem>
-          <SelectItem
-            v-for="action in availableActions"
-            :key="action.status"
-            :value="action.status"
-          >
-            <span
-              class="rounded-sm px-2 py-0.5 text-xs font-medium capitalize"
-              :class="statusStyles[action.status]"
-            >
-              {{ statusLabel(action.status) }}
-            </span>
-          </SelectItem>
-        </SelectContent>
-      </Select>
+    <div class="space-y-2">
+      <p class="text-xs text-muted-foreground">Status</p>
 
-      <span
-        v-else
-        class="inline-flex items-center rounded-md border px-3 py-1.5 text-sm font-medium capitalize"
-        :class="statusStyles[ticket.status]"
+      <section
+        class="flex min-h-14 items-center rounded-lg p-3"
+        :class="statusPanelStyles[ticket.status]"
       >
-        {{ statusLabel(ticket.status) }}
-      </span>
-    </section>
+        <Select
+          v-if="canManageTickets && availableActions.length"
+          :model-value="ticket.status"
+          :disabled="isUpdating"
+          @update:model-value="handleStatusChange"
+        >
+          <SelectTrigger
+            :class="[
+              'w-fit min-w-36 border px-3 py-1.5 text-sm font-medium capitalize transition-colors',
+              statusStyles[ticket.status],
+              statusHoverStyles[ticket.status],
+            ]"
+            :aria-label="isUpdating ? 'Updating status' : 'Ticket status'"
+          >
+            <SelectValue :placeholder="statusLabel(ticket.status)" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem :value="ticket.status" disabled>
+              <span
+                class="rounded-sm px-2 py-0.5 text-xs font-medium capitalize"
+                :class="statusStyles[ticket.status]"
+              >
+                {{ statusLabel(ticket.status) }}
+              </span>
+            </SelectItem>
+            <SelectItem
+              v-for="action in availableActions"
+              :key="action.status"
+              :value="action.status"
+            >
+              <span
+                class="rounded-sm px-2 py-0.5 text-xs font-medium capitalize"
+                :class="statusStyles[action.status]"
+              >
+                {{ statusLabel(action.status) }}
+              </span>
+            </SelectItem>
+          </SelectContent>
+        </Select>
+
+        <span
+          v-else
+          class="inline-flex items-center rounded-md border px-3 py-1.5 text-sm font-medium capitalize"
+          :class="statusStyles[ticket.status]"
+        >
+          {{ statusLabel(ticket.status) }}
+        </span>
+      </section>
+    </div>
 
     <!-- Details section -->
     <section class="space-y-5">

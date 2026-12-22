@@ -1,45 +1,47 @@
 <script lang="ts" setup>
-import { useRoute, useRouter } from 'vue-router'
-import { computed, onMounted, ref, watch } from 'vue'
-import { toast } from 'vue-sonner'
-import { useTickets } from '@/composable/ticket/useTickets'
+import TicketComments from '@/components/tickets/comments/TicketComments.vue'
+import TicketDeleteDialog from '@/components/tickets/details/TicketDeleteDialog.vue'
+import TicketDescription from '@/components/tickets/details/TicketDescription.vue'
+import TicketDetailsSidebar from '@/components/tickets/details/TicketDetailsSidebar.vue'
+import TicketHeader from '@/components/tickets/details/TicketHeader.vue'
+import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vue'
+import {
+  useTicketAssignment,
+  useTicketMutations,
+  useTicketReporter,
+  useTicketSoftDelete,
+} from '@/composable'
+import { useCsrs } from '@/composable/profile'
+import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
+import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
+import { ticketService } from '@/services/ticketService'
 import { useAuthStore } from '@/stores/auth'
 import type { Ticket } from '@/types/ticket'
-import { useCsrs } from '@/composable/profile'
 import { getAvailableStatusActions } from '@/utils/ticketStatus'
-import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
-import TicketHeader from '@/components/tickets/details/TicketHeader.vue'
-import TicketDescription from '@/components/tickets/details/TicketDescription.vue'
-import TicketImageUpload from '@/components/tickets/details/TicketImageUpload.vue'
-import TicketDetailsSidebar from '@/components/tickets/details/TicketDetailsSidebar.vue'
-import TicketDeleteDialog from '@/components/tickets/details/TicketDeleteDialog.vue'
-import TicketComments from '@/components/tickets/comments/TicketComments.vue'
-import { ticketAttachmentService, type TicketAttachment } from '@/services/ticketAttachmentService'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+
+const { assignTicket, isAssigning } = useTicketAssignment()
+
 const {
-  tickets,
-  isFetching,
   isUpdating,
+  isUpdatingDescription,
+  isUpdatingPriority,
   isUpdatingSubject,
   updateTicketStatus,
-  updateTicketSubject,
-  fetchError,
-  fetchTickets,
-  assignTicket,
-  isAssigning,
-  isUpdatingDescription,
   updateTicketDescription,
-  isUpdatingPriority,
   updateTicketPriority,
-  reporterName,
-  isFetchingReporterName,
-  fetchReporterName,
-  softDeleteTicket,
-  isDeletingTicket,
-} = useTickets()
+  updateTicketSubject,
+} = useTicketMutations()
+
+const { reporterName, isFetchingReporterName, fetchReporterName } = useTicketReporter()
+const { softDeleteTicket, isDeletingTicket } = useTicketSoftDelete()
+
 const isDeleteDialogOpen = ref(false)
 
 const descriptionEditor = ref<{
@@ -48,20 +50,53 @@ const descriptionEditor = ref<{
 
 const { csrs, isFetchingCsrs, fetchCsrs } = useCsrs()
 
-//Parse the formatted ticket reference from the URL into its database ID.
-const ticketId = computed(() => {
-  const ticketCode = route.params.ticketCode
-  if (typeof ticketCode !== 'string') return Number.NaN
-
-  const match = /^HD-(\d+)$/.exec(ticketCode)
-  if (!match) return Number.NaN
-
-  const id = Number(match[1])
-  return Number.isSafeInteger(id) && id > 0 ? id : Number.NaN
+// Fetch ticket using its public UUID from the URL
+const publicId = computed(() => {
+  const value = route.params.publicId
+  return typeof value === 'string' ? value : ''
 })
 
-//Find the corresponding ticket
-const ticket = computed(() => tickets.value.find((item) => item.id === ticketId.value))
+const ticket = ref<Ticket | null>(null)
+const isFetching = ref(false)
+const fetchError = ref<string | null>(null)
+
+let latestTicketRequest = 0
+
+const fetchTicket = async () => {
+  const requestId = ++latestTicketRequest
+  const id = publicId.value
+
+  ticket.value = null
+
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+  if (!uuidRegex.test(id)) {
+    fetchError.value = 'Invalid ticket URL.'
+    isFetching.value = false
+    return
+  }
+
+  isFetching.value = true
+  fetchError.value = null
+
+  try {
+    const result = await ticketService.getByPublicId(id)
+
+    if (requestId !== latestTicketRequest) return
+
+    ticket.value = result
+  } catch (error: unknown) {
+    if (requestId !== latestTicketRequest) return
+
+    fetchError.value = error instanceof Error ? error.message : 'Failed to fetch ticket.'
+  } finally {
+    if (requestId === latestTicketRequest) {
+      isFetching.value = false
+    }
+  }
+}
+watch(publicId, fetchTicket, { immediate: true })
+
 const attachments = ref<TicketAttachment[]>([])
 const isFetchingAttachments = ref(false)
 const attachmentError = ref<string | null>(null)
@@ -157,10 +192,12 @@ const handleAttachmentDownload = async (attachment: TicketAttachment) => {
 }
 
 watch(
-  ticketId,
-  (id) => {
-    if (Number.isInteger(id) && id > 0) {
-      fetchAttachments(id)
+  () => ticket.value?.id,
+  (ticketId) => {
+    if (ticketId !== undefined) {
+      fetchAttachments(ticketId)
+    } else {
+      attachments.value = []
     }
   },
   { immediate: true },
@@ -186,6 +223,7 @@ watch(
   },
   { immediate: true },
 )
+
 // Assign, reassign, or unassign a ticket
 const handleAssignment = async (assigneeId: string | null) => {
   if (!ticket.value) return
@@ -195,6 +233,7 @@ const handleAssignment = async (assigneeId: string | null) => {
   const updatedTicket = await assignTicket(currentTicket.id, assigneeId)
 
   if (updatedTicket) {
+    ticket.value = updatedTicket
     selectedCsrId.value = updatedTicket.assigneeId ?? ''
   } else {
     // Restore the previous selection if the request fails
@@ -208,35 +247,44 @@ const availableActions = computed(() => {
   return getAvailableStatusActions(ticket.value.status)
 })
 
-//Update ticket status
+// Update ticket status
 const handleStatusChange = async (status: Ticket['status']) => {
   if (!ticket.value) return
 
-  await updateTicketStatus(ticket.value.id, status)
+  const updated = await updateTicketStatus(ticket.value.id, status)
+
+  if (updated) ticket.value = updated
 }
 
+// Update ticket priority
 const handlePriorityChange = async (priority: Ticket['priority']) => {
   if (!ticket.value) return
 
-  await updateTicketPriority(ticket.value.id, priority)
+  const updated = await updateTicketPriority(ticket.value.id, priority)
+
+  if (updated) ticket.value = updated
 }
 
+// Update ticket subject
 const handleSubjectSave = async (subject: string) => {
   if (!ticket.value) return
 
-  await updateTicketSubject(ticket.value.id, subject)
+  const updated = await updateTicketSubject(ticket.value.id, subject)
+
+  if (updated) ticket.value = updated
 }
 
+// Update ticket description
 const handleDescriptionSave = async (description: string) => {
   if (!ticket.value) return
 
   const updatedTicket = await updateTicketDescription(ticket.value.id, description)
 
   if (updatedTicket) {
+    ticket.value = updatedTicket
     descriptionEditor.value?.closeEditor()
   }
 }
-
 const handleTicketDelete = async () => {
   if (!ticket.value || isDeletingTicket.value) return
 
@@ -247,14 +295,13 @@ const handleTicketDelete = async () => {
   await router.push({ name: 'tickets' })
 }
 
-//Initial data fetching
-onMounted(() => {
-  fetchTickets()
-
-  if (authStore.isManager) {
-    fetchCsrs()
-  }
-})
+watch(
+  () => authStore.isManager,
+  (isManager) => {
+    if (isManager) void fetchCsrs()
+  },
+  { immediate: true },
+)
 </script>
 <template>
   <main class="min-h-screen bg-background px-4 py-6 sm:px-6 lg:px-8">
@@ -271,13 +318,6 @@ onMounted(() => {
         {{ fetchError }}
       </div>
 
-      <div
-        v-else-if="!Number.isInteger(ticketId) || ticketId <= 0"
-        class="py-12 text-center text-muted-foreground"
-      >
-        Invalid ticket ID.
-      </div>
-
       <div v-else-if="!ticket" class="py-12 text-center text-muted-foreground">
         Ticket not found.
       </div>
@@ -287,9 +327,12 @@ onMounted(() => {
         <!-- Main content -->
         <div class="min-w-0 space-y-8">
           <!-- Ticket header -->
-          <TicketHeader :ticket="ticket" :is-saving="isUpdatingSubject" @save="handleSubjectSave" />
-
-          <!-- <div class="border-t" /> -->
+          <TicketHeader
+            class="sticky top-29 z-20 bg-background lg:top-13"
+            :ticket="ticket"
+            :is-saving="isUpdatingSubject"
+            @save="handleSubjectSave"
+          />
 
           <!-- Description -->
           <TicketDescription
@@ -317,7 +360,7 @@ onMounted(() => {
         </div>
 
         <!-- Right sidebar -->
-        <div class="min-w-0">
+        <div class="min-w-0 lg:sticky lg:top-13 lg:self-start">
           <TicketDetailsSidebar
             :ticket="ticket"
             :csrs="csrs"

@@ -19,10 +19,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui'
-import { useTickets } from '@/composable/ticket/useTickets'
 import type { Ticket, TicketQueryParams } from '@/types/ticket'
 import { getPriorityStyles } from '@/utils/priorityStyles'
 import { formatExactTimestamp } from '@/utils/formatRelativeTime'
+import { useTicketTrash } from '@/composable'
 
 const {
   deletedTickets,
@@ -36,7 +36,7 @@ const {
   allDeletedTicketsCount,
   restoreTicket,
   isRestoringTicket,
-} = useTickets()
+} = useTicketTrash()
 
 const displayedStart = computed(() =>
   deletedTotalCount.value === 0 ? 0 : (deletedCurrentPage.value - 1) * deletedPageSize.value + 1,
@@ -77,10 +77,15 @@ const handlePageSizeChange = (event: Event) => {
   void fetchDeletedTickets(createQuery(1, nextPageSize))
 }
 
+//To refresh trash only after successful restoration.
 const handleRestore = async (ticket: Ticket) => {
   if (isRestoringTicket.value) return
 
-  await restoreTicket(ticket.id)
+  const restored = await restoreTicket(ticket.id)
+
+  if (!restored) return
+
+  await fetchDeletedTickets()
 }
 
 const formatDeletedAt = (deletedAt: string | null): string => formatExactTimestamp(deletedAt) || '—'

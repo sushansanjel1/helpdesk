@@ -80,7 +80,7 @@ const confirmSave = () => {
             maxlength="50"
             placeholder="Enter your full name"
             :class="[
-              'mt-1 w-full rounded-md border px-3 py-2 text-sm font-medium text-slate-900 outline-none transition focus:ring-2',
+              'mt-1 w-full rounded-md border px-3 py-2 text-sm font-medium text-slate-900 outline-none transition focus:ring-1',
               v$.fullName.$error
                 ? 'border-red-500 focus:border-red-500 focus:ring-red-100'
                 : 'border-slate-300 focus:border-blue-500 focus:ring-blue-100',

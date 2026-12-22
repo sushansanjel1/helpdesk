@@ -12,3 +12,10 @@ export type CSRProfile = {
   id: string
   full_name: string | null
 }
+
+export type ProfileFetch = {
+  userId: string
+  requestId: number
+  promise: Promise<void>
+  refreshPending: boolean
+}

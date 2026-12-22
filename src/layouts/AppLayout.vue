@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
 import AppNavigation from '@/components/Layout/AppNavigation.vue'
+import NotificationsBell from '@/components/notifications/NotificationsBell.vue'
 import { useAuthStore } from '@/stores/auth'
 import { onMounted, onUnmounted, ref } from 'vue'
 
@@ -36,17 +37,28 @@ onUnmounted(() => {
 
     <div
       :class="isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'"
-      class="transition-[margin] duration-300 ease-in-out"
+      class="sticky top-16 z-20 bg-white transition-[margin] duration-300 ease-in-out lg:top-0"
     >
-      <div v-if="authStore.isLoading" class="p-4">Loading user profile...</div>
-
-      <div v-else-if="authStore.profile" class="px-4 py-2 text-sm text-slate-600">
-        Welcome, {{ authStore.profile.fullName || 'User' }}!
-        <span class="ml-2 capitalize"> ({{ authStore.profile.role }}) </span>
+      <div v-if="authStore.isLoading" class="px-4 py-2 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-7xl">Loading user profile...</div>
       </div>
 
-      <div v-else-if="authStore.errorMessage" class="p-4 text-sm text-red-600">
-        {{ authStore.errorMessage }}
+      <div v-else-if="authStore.profile" class="px-4 py-2 sm:px-6 lg:px-8">
+        <div class="mx-auto flex max-w-7xl items-center justify-between text-sm text-slate-600">
+          <div>
+            Welcome, {{ authStore.profile.fullName || 'User' }}!
+            <span class="ml-2 capitalize"> ({{ authStore.profile.role }}) </span>
+          </div>
+
+          <NotificationsBell />
+        </div>
+      </div>
+
+      <div
+        v-else-if="authStore.errorMessage"
+        class="px-4 py-2 text-sm text-red-600 sm:px-6 lg:px-8"
+      >
+        <div class="mx-auto max-w-7xl">{{ authStore.errorMessage }}</div>
       </div>
     </div>
 

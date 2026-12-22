@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Ticket, Users, Menu, X, Headset, Trash2 } from 'lucide-vue-next'
+import { LayoutDashboard, Ticket, Menu, X, Headset, Trash2 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import {
   DropdownMenu,
@@ -199,7 +199,7 @@ const handleLogout = async () => {
         </Transition>
       </RouterLink>
 
-      <div
+      <!-- <div
         class="flex cursor-not-allowed items-center rounded-lg py-3 text-sm font-medium text-slate-400"
         :class="props.isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'"
         :title="props.isCollapsed ? 'Customers — Coming soon' : undefined"
@@ -209,7 +209,7 @@ const handleLogout = async () => {
           <span>Customers</span>
           <span class="ml-auto rounded bg-slate-100 px-2 py-0.5 text-[10px]"> Soon </span>
         </template>
-      </div>
+      </div> -->
     </nav>
 
     <!-- Account section -->

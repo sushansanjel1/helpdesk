@@ -1,5 +1,10 @@
 export const MAX_TICKET_IMAGE_ATTACHMENTS = 5
+export const MIN_TICKET_SUBJECT_LENGTH = 5
+export const MAX_TICKET_SUBJECT_LENGTH = 100
+export const MIN_TICKET_DESCRIPTION_LENGTH = 10
+export const MAX_TICKET_DESCRIPTION_LENGTH = 5000
 export const DEFAULT_TICKET_PAGE_SIZE = 20
+export const DEFAULT_TICKET_CURRENT_PAGE = 1
 
 export const TICKET_CATEGORIES = [
   { label: 'Technical Issue', value: 'technical' },

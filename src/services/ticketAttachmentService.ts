@@ -1,5 +1,7 @@
-import { supabase } from '@/lib/supabase'
 import { MAX_TICKET_IMAGE_ATTACHMENTS } from '@/constants/ticket'
+import { supabase } from '@/lib/supabase'
+import { getErrorMessage } from '@/utils/errorMessage'
+import { getUniqueFileNames } from '@/utils/fileName'
 
 const BUCKET_NAME = 'ticket-attachments'
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
@@ -19,10 +21,6 @@ function validateFiles(files: File[]) {
       throw new Error(`${file.name} exceeds 5MB.`)
     }
   }
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'An unknown attachment upload error occurred.'
 }
 
 class AttachmentUploadError extends Error {
@@ -62,7 +60,25 @@ export const ticketAttachmentService = {
       throw new Error('You must be logged in to upload attachments.')
     }
 
-    const uploadItems = files.map((file) => {
+    const { data: existingAttachments, error: existingAttachmentsError } = await supabase
+      .from('ticket_attachments')
+      .select('file_name')
+      .eq('ticket_id', ticketId)
+
+    if (existingAttachmentsError) {
+      throw new Error(`Failed to check existing attachment names: ${existingAttachmentsError.message}`)
+    }
+
+    const uniqueFileNames = getUniqueFileNames(
+      files.map(({ name }) => name),
+      existingAttachments.map(({ file_name }) => file_name),
+    )
+    const uploadItems = files.map((file, index) => {
+      const attachmentName = uniqueFileNames[index]
+      if (!attachmentName) {
+        throw new Error('Failed to generate unique attachment names.')
+      }
+
       const fileExtension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
       const fileName = `${crypto.randomUUID()}.${fileExtension}`
       const filePath = `${ticketId}/${user.id}/${fileName}`
@@ -70,10 +86,11 @@ export const ticketAttachmentService = {
       return {
         file,
         filePath,
+        attachmentName,
         metadata: {
           ticket_id: ticketId,
           uploaded_by: user.id,
-          file_name: file.name,
+          file_name: attachmentName,
           file_path: filePath,
           file_size: file.size,
           mime_type: file.type,
@@ -96,7 +113,7 @@ export const ticketAttachmentService = {
         throw new Error(`Failed to reserve attachment slots: ${reservationError.message}`)
       }
 
-      for (const { file, filePath } of uploadItems) {
+      for (const { file, filePath, attachmentName } of uploadItems) {
         attemptedPaths.push(filePath)
         const { error: uploadError } = await supabase.storage
           .from(BUCKET_NAME)
@@ -106,7 +123,7 @@ export const ticketAttachmentService = {
           })
 
         if (uploadError) {
-          throw new Error(`Failed to upload ${file.name}: ${uploadError.message}`)
+          throw new Error(`Failed to upload ${attachmentName}: ${uploadError.message}`)
         }
       }
 
@@ -250,9 +267,7 @@ export const ticketAttachmentService = {
   },
 
   async download(attachment: TicketAttachment): Promise<Blob> {
-    const { data, error } = await supabase.storage
-      .from(BUCKET_NAME)
-      .download(attachment.file_path)
+    const { data, error } = await supabase.storage.from(BUCKET_NAME).download(attachment.file_path)
 
     if (error) {
       throw new Error(`Failed to download ${attachment.file_name}: ${error.message}`)
