@@ -5,12 +5,14 @@ import { Button, Input, Label, Card, CardContent, CardHeader, CardTitle } from '
 import { supabase } from '@/lib/supabase'
 import { useVuelidate } from '@vuelidate/core'
 import { required, email as emailValidator, helpers, minLength } from '@vuelidate/validators'
+import { LoaderCircle } from 'lucide-vue-next'
 
 const router = useRouter()
 
 const email = ref('')
 const password = ref('')
 const errorMessage = ref('')
+const isLoading = ref(false)
 
 const rules = computed(() => ({
   email: {
@@ -35,17 +37,23 @@ const handleLogin = async () => {
 
   if (!isValid) return
 
-  const { error } = await supabase.auth.signInWithPassword({
-    email: email.value.trim(),
-    password: password.value,
-  })
+  isLoading.value = true
 
-  if (error) {
-    errorMessage.value = 'Invalid email or password.'
-    return
+  try {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.value.trim(),
+      password: password.value,
+    })
+
+    if (error) {
+      errorMessage.value = 'Invalid email or password.'
+      return
+    }
+
+    await router.push('/dashboard')
+  } finally {
+    isLoading.value = false
   }
-
-  await router.push('/dashboard')
 }
 </script>
 
@@ -101,7 +109,10 @@ const handleLogin = async () => {
           </div>
 
           <!-- Login Button -->
-          <Button type="submit" class="w-full"> Login </Button>
+          <Button type="submit" class="w-full" :disabled="isLoading">
+            <LoaderCircle v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
+            {{ isLoading ? 'Logging in...' : 'Login' }}
+          </Button>
         </form>
         <p v-if="errorMessage" class="text-sm text-destructive">
           {{ errorMessage }}
