@@ -1,24 +1,25 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Ticket, Menu, X, Headset, Trash2 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { Headset, LayoutDashboard, Menu, PanelLeft, Ticket, Trash2, X } from 'lucide-vue-next'
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuGroup,
-  Button,
 } from '../ui'
-import { PanelLeft } from 'lucide-vue-next'
+import LogoutConfirmationDialog from './LogoutConfirmationDialog.vue'
 
 const authStore = useAuthStore()
 const user = computed(() => authStore.profile?.fullName || 'User')
 
 const router = useRouter()
+
 const isMobileMenuOpen = ref(false)
+const isLogoutDialogOpen = ref(false)
 
 const props = defineProps<{
   isCollapsed: boolean
@@ -27,17 +28,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggleSidebar: []
 }>()
-
-const handleLogout = async () => {
-  const { error } = await supabase.auth.signOut()
-
-  if (error) {
-    console.error('Logout failed:', error.message)
-    return
-  }
-
-  await router.push('/login')
-}
 </script>
 
 <template>
@@ -168,10 +158,11 @@ const handleLogout = async () => {
         to="/tickets"
         :title="props.isCollapsed ? 'Tickets' : undefined"
         class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors"
-        active-class="bg-blue-50 text-blue-700"
         :class="[
           props.isCollapsed ? 'justify-center px-0' : 'gap-3 px-3',
-          $route.path !== '/tickets' ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : '',
+          $route.path.startsWith('/tickets')
+            ? 'bg-blue-50 text-blue-700'
+            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
         ]"
         @click="isMobileMenuOpen = false"
       >
@@ -250,13 +241,28 @@ const handleLogout = async () => {
 
         <DropdownMenuContent align="end" class="w-48">
           <DropdownMenuGroup>
-            <DropdownMenuItem @select="router.push('/account')"> My Account </DropdownMenuItem>
+            <DropdownMenuItem
+              @select="
+                isMobileMenuOpen = false;
+                router.push('/account');
+              "
+            >
+              My Account
+            </DropdownMenuItem>
 
-            <DropdownMenuItem @select="handleLogout"> Log Out </DropdownMenuItem>
+            <DropdownMenuItem
+              @select="
+                isMobileMenuOpen = false;
+                isLogoutDialogOpen = true;
+              "
+            >
+              Log Out
+            </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+    <LogoutConfirmationDialog v-model:open="isLogoutDialogOpen" />
   </aside>
 </template>
 
