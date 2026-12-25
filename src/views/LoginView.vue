@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Input, Label, Card, CardContent, CardHeader, CardTitle } from '@/components/ui'
-import { supabase } from '@/lib/supabase'
+import { useLogin } from '@/composable/useAuth'
 import { useVuelidate } from '@vuelidate/core'
 import { required, email as emailValidator, helpers, minLength } from '@vuelidate/validators'
 import { LoaderCircle } from 'lucide-vue-next'
@@ -11,8 +11,8 @@ const router = useRouter()
 
 const email = ref('')
 const password = ref('')
-const errorMessage = ref('')
-const isLoading = ref(false)
+
+const { isLoading, login, errorMessage } = useLogin()
 
 const rules = computed(() => ({
   email: {
@@ -31,28 +31,14 @@ const v$ = useVuelidate(rules, {
 })
 
 const handleLogin = async () => {
-  errorMessage.value = ''
-
   const isValid = await v$.value.$validate()
 
   if (!isValid) return
 
-  isLoading.value = true
+  const success = await login(email.value.trim(), password.value)
 
-  try {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.value.trim(),
-      password: password.value,
-    })
-
-    if (error) {
-      errorMessage.value = 'Invalid email or password.'
-      return
-    }
-
+  if (success) {
     await router.push('/dashboard')
-  } finally {
-    isLoading.value = false
   }
 }
 </script>

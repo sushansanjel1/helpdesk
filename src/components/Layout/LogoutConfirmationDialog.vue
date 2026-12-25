@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { supabase } from '@/lib/supabase'
-import { toast } from 'vue-sonner'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -12,8 +10,8 @@ import {
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { ref } from 'vue'
 import { LoaderCircle } from 'lucide-vue-next'
+import { useLogout } from '@/composable/useAuth'
 
 const props = defineProps<{
   open: boolean
@@ -25,23 +23,14 @@ const emit = defineEmits<{
 
 const router = useRouter()
 
-const isLoggingOut = ref(false)
+const { isLoggingOut, logout } = useLogout()
 
 const handleLogout = async () => {
-  if (isLoggingOut.value) return
-  isLoggingOut.value = true
+  const success = await logout()
 
-  try {
-    const { error } = await supabase.auth.signOut({ scope: 'local' })
-    if (error) throw error
-
+  if (success) {
     emit('update:open', false)
     await router.push('/login')
-  } catch (error) {
-    console.error('Logout failed:', error)
-    toast.error('Failed to log out. Please try again.')
-  } finally {
-    isLoggingOut.value = false
   }
 }
 

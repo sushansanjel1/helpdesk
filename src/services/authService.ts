@@ -2,6 +2,13 @@ import { supabase } from '@/lib/supabase'
 import type { UserProfile, UserRole } from '@/types/auth'
 
 export const authService = {
+  async getSession() {
+    const { data, error } = await supabase.auth.getSession()
+
+    if (error) throw error
+
+    return data.session
+  },
   //Retrieve the currently authenticated user's profile
   async getCurrentProfile(): Promise<UserProfile | null> {
     //First get the authenticated user
@@ -118,5 +125,17 @@ export const authService = {
     }
 
     return avatarUrl
+  },
+
+  async signIn(email: string, password: string) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) throw error
+    return data
+  },
+
+  async signOut() {
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+
+    if (error) throw error
   },
 }
