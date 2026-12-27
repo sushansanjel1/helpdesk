@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { supabase } from '@/lib/supabase.ts'
+import { authService } from '@/services/authService.ts'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -53,9 +53,7 @@ const router = createRouter({
 
 //Navigation guard for logged out users
 router.beforeEach(async (to) => {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  const session = await authService.getSession()
 
   // Redirect logged-out users from protected pages
   if (to.meta.requiresAuth && !session) {

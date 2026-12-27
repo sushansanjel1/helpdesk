@@ -19,7 +19,7 @@ export const useTicketSoftDelete = () => {
       toast.success('Ticket moved to trash.')
 
       return true
-    } catch (error: unknown) {
+    } catch (error) {
       toast.error(getErrorMessage(error))
       return false
     } finally {

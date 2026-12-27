@@ -34,6 +34,7 @@ const columns = ref<Record<Ticket['status'], Ticket[]>>({
 const activeDropStatus = ref<Ticket['status'] | null>(null)
 const isDropAllowed = ref<boolean | null>(null)
 const isUpdating = ref(false)
+const preserveColumnOrder = ref(false)
 
 // Synchronize column lists with the parent ticket data
 const syncColumns = (tickets: Ticket[]) => {
@@ -49,6 +50,10 @@ const syncColumns = (tickets: Ticket[]) => {
 watch(
   () => props.tickets,
   (tickets) => {
+    if (preserveColumnOrder.value) {
+      preserveColumnOrder.value = false
+      return
+    }
     syncColumns(tickets)
   },
   { immediate: true },
@@ -89,12 +94,16 @@ const handleDragEnd = async (event: DraggableEvent) => {
   }
 
   // Ignore drops into the same column
+  // if (originalTicket.status === destinationStatus) {
+  //   await nextTick()
+  //   syncColumns(props.tickets)
+  //   return
+  // }
+
+  // Preserve the locally rearranged order when dropping within the same column
   if (originalTicket.status === destinationStatus) {
-    await nextTick()
-    syncColumns(props.tickets)
     return
   }
-
   // Validate the transition using the shared status utility
   const isAllowed = getAvailableStatusActions(originalTicket.status).some(
     (action) => action.status === destinationStatus,
@@ -112,20 +121,47 @@ const handleDragEnd = async (event: DraggableEvent) => {
   isUpdating.value = true
 
   try {
+    //Preserve the destination column's manually arranged order
+    preserveColumnOrder.value = true
+
     // Persist the status through the existing composable
     const updatedTicket = await props.updateTicketStatus(originalTicket.id, destinationStatus)
+
+    // // Wait for the parent ticket data to update
+    // await nextTick()
+
+    // if (!updatedTicket) {
+    //   syncColumns(props.tickets)
+    //   return
+    // }
+
+    // // Synchronize the board with the updated source of truth
+    // syncColumns(props.tickets)
 
     // Wait for the parent ticket data to update
     await nextTick()
 
     if (!updatedTicket) {
+      preserveColumnOrder.value = false
       syncColumns(props.tickets)
       return
     }
 
-    // Synchronize the board with the updated source of truth
+    // Update the moved ticket while preserving its destination position
+    const destinationTickets = columns.value[destinationStatus]
+
+    const ticketIndex = destinationTickets.findIndex((ticket) => ticket.id === updatedTicket.id)
+
+    if (ticketIndex !== -1) {
+      destinationTickets[ticketIndex] = updatedTicket
+    }
+  } catch {
+    //Restore the original board if the satus update fails unexpectedly
+    preserveColumnOrder.value = false
+    await nextTick()
     syncColumns(props.tickets)
   } finally {
+    preserveColumnOrder.value = false
     isUpdating.value = false
   }
 }
@@ -173,7 +209,7 @@ const handleDragEnd = async (event: DraggableEvent) => {
               :group="{ name: 'helpdesk-tickets' }"
               :data-status="column.status"
               :disabled="isUpdating"
-              :sort="false"
+              :sort="true"
               :animation="200"
               draggable=".kanban-ticket"
               :empty-insert-threshold="80"
