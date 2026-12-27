@@ -51,7 +51,7 @@ const recentTickets = computed(() => {
     }
 
     if (currentRole === 'manager') {
-      return ticket.assigneeId !== null
+      return true
     }
 
     return false
@@ -67,7 +67,7 @@ const tableTitle = computed(() => {
     case 'admin':
       return 'My Assigned Tickets'
     case 'manager':
-      return 'Team Assigned Tickets'
+      return 'Latest Team Tickets'
     default:
       return 'Recent Tickets'
   }
@@ -80,7 +80,7 @@ const tableDescription = computed(() => {
     case 'admin':
       return 'Your latest 5 assigned tickets'
     case 'manager':
-      return 'The latest 5 tickets tickets '
+      return 'The latest 5 tickets across the team'
     default:
       return 'Your latest support tickets.'
   }
